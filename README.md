@@ -2,14 +2,14 @@
 
 Dinnerplate is a local-first browser workspace for editing media and PDFs, making music, taking notes, and using other tools. The live site is [dinnerplate.party](https://dinnerplate.party).
 
-## Download version 150
+## Download version 152
 
-Open [release v150](https://github.com/yapperyap/dinnerplate-party/releases/tag/v150) and expand **Assets**.
+Open [release v152](https://github.com/yapperyap/dinnerplate-party/releases/tag/v152) and expand **Assets**.
 
 | File | Use it to |
 | --- | --- |
 | `dinnerplate-local-html.zip` | Run Dinnerplate locally, including offline. |
-| `dinnerplate-source-v150.tar.gz` | Edit or host the website. This archive contains the editable HTML, CSS, JavaScript, bundled assets, build scripts, and tests. |
+| `dinnerplate-source-v152.tar.gz` | Edit or host the website. This archive contains the editable HTML, CSS, JavaScript, bundled assets, build scripts, and tests. |
 | `SHA256SUMS.txt` | Verify both downloads. |
 
 Use the named source archive for the website. GitHub’s automatically generated source downloads contain the repository files at the release tag.
@@ -24,9 +24,9 @@ Some apps need the launcher to load their modules. Optional AI models, Wikipedia
 
 ## Host your own copy
 
-1. Extract `dinnerplate-source-v150.tar.gz`. If your extractor leaves a `.tar` file, extract that file too.
-2. Open the extracted `dinnerplate-source-v150` folder. The `dist` folder contains the ready-to-host site. You can edit its HTML, CSS, and JavaScript without a build step.
-3. To preview locally, open a terminal in `dinnerplate-source-v150` and run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist`. On Windows, use `py -3` in place of `python3` if needed. Open `http://127.0.0.1:8000/` in your browser. Press Ctrl+C in the terminal to stop the server.
+1. Extract `dinnerplate-source-v152.tar.gz`. If your extractor leaves a `.tar` file, extract that file too.
+2. Open the extracted `dinnerplate-source-v152` folder. The `dist` folder contains the ready-to-host site. You can edit its HTML, CSS, and JavaScript without a build step.
+3. To preview locally, open a terminal in `dinnerplate-source-v152` and run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist`. On Windows, use `py -3` in place of `python3` if needed. Open `http://127.0.0.1:8000/` in your browser. Press Ctrl+C in the terminal to stop the server.
 4. To put your copy online, upload the entire `dist` folder to a static host as the site root. The host should serve `dist/index.html` at `/`. Enable HTTPS and set the host to resolve clean URLs to the corresponding HTML files. Check the home page and open an editor from it before sharing the address.
 
 The [beginner hosting guide](docs/HOSTING.md) has step-by-step instructions for Netlify Drop and Caddy, plus troubleshooting.
