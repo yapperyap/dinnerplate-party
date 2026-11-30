@@ -1,0 +1,61 @@
+name: Deploy Dinnerplate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages.yml', 'CNAME']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Download verified v154 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v154 --repo "$GITHUB_REPOSITORY" --pattern dinnerplate-source-v154.tar.gz --pattern SHA256SUMS.txt
+          grep 'dinnerplate-source-v154.tar.gz' SHA256SUMS.txt | sha256sum --check
+          mkdir source
+          tar -xzf dinnerplate-source-v154.tar.gz -C source --strip-components=1
+          test -f source/dist/index.html
+      - name: Prepare clean URLs for Pages
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          root = Path('source/dist')
+          base = os.environ.get('BASE_PATH', '').rstrip('/') + '/'
+          for page in list(root.glob('*.html')):
+              if page.stem == 'index':
+                  continue
+              target = root / page.stem / 'index.html'
+              target.parent.mkdir(exist_ok=True)
+              html = page.read_text()
+              html = html.replace('<head>', '<head><base href="' + base + '">', 1)
+              target.write_text(html)
+          script = root / 'app-routes.js'
+          script.write_text(script.read_text().replace('new URL(value,location.href)', 'new URL(value,document.baseURI)'))
+          (root / '.nojekyll').touch()
+          cname = Path('CNAME')
+          if cname.exists():
+              (root / 'CNAME').write_text(cname.read_text())
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: source/dist
+      - uses: actions/deploy-pages@v4
+        id: deployment
