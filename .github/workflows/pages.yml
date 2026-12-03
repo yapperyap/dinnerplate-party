@@ -38,11 +38,25 @@ jobs:
           from pathlib import Path
           import os, re
           rev = os.environ['GITHUB_SHA']
-          for page in Path('source/dist').glob('*.html'):
+          root = Path('source/dist')
+          label = 'Local Version (HTML, JS, and Assets)'
+          for page in root.glob('*.html'):
               html = page.read_text()
-              updated = re.sub(r'(src="local-download\.js)(?:\?[^\"]*)?"', rf'\1?v={rev}"', html)
+              updated = html.replace('Download Local Version (HTML)', label)
+              if re.search(r'src="settings\.js(?:\?|\")', updated) and not re.search(r'src="local-download\.js(?:\?|\")', updated):
+                  updated = updated.replace('<head>', '<head><script defer src="local-download.js"></script>', 1)
+              if 'dp-app-header' in updated and 'href="header-controls.css' not in updated:
+                  updated = updated.replace('</head>', '<link rel="stylesheet" href="header-controls.css"></head>', 1)
+              updated = re.sub(r'((?:src|href)="(?:local-download\.js|settings\.js|header-controls\.css|command-catalog\.js|main-command\.js|pdf\.js|notes\.js|cad\.js|cleaner\.js|editor\.js|daw\.js|files\.js|recorder\.js|photo\.js))(?:\?[^\"]*)?"', rf'\1?v={rev}"', updated)
               if updated != html:
                   page.write_text(updated)
+          for script in root.glob('*.js'):
+              text = script.read_text()
+              updated = text.replace('Download Local Version (HTML)', label).replace(
+                  'Downloads the entire website as a ZIP folder with HTML pages and the local encoder. Extract it and open index.html. Projects and settings are not included.',
+                  'Download the complete website as a ZIP and open the latest GitHub release in a new tab. Extract the ZIP and use the included launcher. Projects and settings are not included.')
+              if updated != text:
+                  script.write_text(updated)
           PY
           python3 source/scripts/build-local-version.py
           python3 - <<'PY'
