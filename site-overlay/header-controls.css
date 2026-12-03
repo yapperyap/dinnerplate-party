@@ -33,3 +33,6 @@ body header.dp-app-header :is(select,input:not([type=checkbox],[type=radio],[typ
 body header.dp-app-header :is(#appSettings,.chess-mode-bar select){border:1px solid var(--line);border-radius:5px;background-color:var(--dp-header-button-bg,var(--bg2));color:var(--text);padding-inline:10px;font:13px var(--ui-font,system-ui)}
 body header.dp-app-header :is(#appSettings,.chess-mode-bar select):hover{border-color:var(--green)}
 @media(max-width:800px){body header.dp-app-header{--dp-header-control-height:44px}}
+
+/* Export stays on the same control baseline as adjacent actions. */
+body header.dp-app-header button:is(#exportBtn,#exportPhoto,#pdfExport,#dawExport,#scannerExport,[id$="Export"],[id^="export"]):not(.dp-button-icon-only){box-sizing:border-box!important;display:inline-flex;align-items:center;justify-content:center;block-size:var(--dp-header-control-height)!important;min-block-size:var(--dp-header-control-height)!important;max-block-size:var(--dp-header-control-height)!important;padding-block:0!important;align-self:center}
