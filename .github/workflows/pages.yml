@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/pages.yml', 'CNAME', 'site-overlay/**']
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -32,6 +32,33 @@ jobs:
           test -f source/dist/index.html
       - name: Apply tracked site updates
         run: cp -a site-overlay/. source/dist/
+      - name: Build this revision's offline ZIP
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          rev = os.environ['GITHUB_SHA']
+          for page in Path('source/dist').glob('*.html'):
+              html = page.read_text()
+              updated = re.sub(r'(src="local-download\.js)(?:\?[^\"]*)?"', rf'\1?v={rev}"', html)
+              if updated != html:
+                  page.write_text(updated)
+          PY
+          python3 source/scripts/build-local-version.py
+          python3 - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('source/dist/offline')
+          manifest = json.loads((root / 'manifest.json').read_text())
+          archive = root / manifest['filename']
+          with archive.open('wb') as output:
+              for part in manifest['parts']:
+                  output.write((root / part['path']).read_bytes())
+          assert archive.stat().st_size == manifest['size']
+          assert hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest() == manifest['sha256']
+          with zipfile.ZipFile(archive) as package:
+              assert package.testzip() is None
+          PY
       - name: Prepare clean URLs for Pages
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
@@ -61,3 +88,15 @@ jobs:
           path: source/dist
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Publish the same ZIP to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive=source/dist/offline/dinnerplate-local-html.zip
+          tag="local-${GITHUB_SHA::12}"
+          (cd "$(dirname "$archive")" && sha256sum "$(basename "$archive")" > SHA256SUMS.txt)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$archive" "$(dirname "$archive")/SHA256SUMS.txt" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$archive" "$(dirname "$archive")/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Dinnerplate local build ${GITHUB_SHA::12}" --notes "Offline ZIP built from the same revision deployed to https://dinnerplate.party/. Extract the ZIP and run the included local launcher."
+          fi
