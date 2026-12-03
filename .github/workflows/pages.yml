@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/pages.yml', 'CNAME', 'site-overlay/**']
 permissions:
+  actions: read
   contents: write
   pages: write
   id-token: write
@@ -100,8 +101,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: source/dist
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in {1..24}; do
+            if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME" --jq '.total_count') && [[ "$count" == 1 ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Pages artifact not visible to the deployment API' >&2
+          exit 1
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Publish the same ZIP to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
