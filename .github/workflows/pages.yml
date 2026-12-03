@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/pages.yml', 'CNAME']
+    paths: ['.github/workflows/pages.yml', 'CNAME', 'site-overlay/**']
 permissions:
   contents: read
   pages: write
@@ -30,6 +30,8 @@ jobs:
           mkdir source
           tar -xzf dinnerplate-source-v154.tar.gz -C source --strip-components=1
           test -f source/dist/index.html
+      - name: Apply tracked site updates
+        run: cp -a site-overlay/. source/dist/
       - name: Prepare clean URLs for Pages
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
