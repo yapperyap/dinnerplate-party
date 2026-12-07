@@ -1,0 +1,18 @@
+Dinnerplate model import: third-party decoders
+
+AssimpJS 0.0.10 (MIT), with Assimp (BSD-3-Clause):
+https://github.com/kovacsv/assimpjs/tree/b5dd7726fe10ded63280ee10c91ed54746a82087
+https://registry.npmjs.org/assimpjs/-/assimpjs-0.0.10.tgz
+See license.assimpjs.txt and license.assimp.txt.
+
+OCCT Import JS 0.0.23 (LGPL-2.1), with Open CASCADE Technology:
+https://github.com/kovacsv/occt-import-js/tree/c2148e54b456b571238d35cac037d304053d64b2
+https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz
+The pinned OCCT submodule is d2abb6d844231cb8f29be6894440874a4700e4a5 at
+https://git.dev.opencascade.org/repos/occt.git
+The upstream repository includes the build scripts and submodule reference.
+See license.occt-import-js.txt and license.occt.txt.
+
+Both JS/WASM pairs are unmodified npm distribution files. Dinnerplate loads
+these pairs separately at runtime. To replace a decoder in a local build,
+replace its matching JS/WASM files in this directory and reload the editor.
