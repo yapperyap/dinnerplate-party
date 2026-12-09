@@ -1,0 +1,334 @@
+:root{--bg:#21221d;--bg2:#272822;--panel:#2b2c26;--line:#404138;--text:#f5f3e8;--muted:#a5a699;--green:#a6e22e;--pink:#f92672;--cyan:#66d9ef;--orange:#fd971f;--purple:#ae81ff}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px var(--ui-font)}button,input,select{font:inherit;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:7px}button{cursor:pointer}button:hover,button[aria-pressed=true]{color:var(--green);border-color:var(--green)}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}[hidden]{display:none!important}header{display:flex;gap:9px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);flex:none;background:var(--panel)}.brand{font-size:22px}.app-label{font:10px monospace;letter-spacing:1.5px;color:var(--purple)}#dawName{flex:1;width:110px;max-width:220px;border-color:transparent;background:transparent}.header-actions{display:flex;gap:5px;margin-left:auto}.header-actions button{font-size:12px}.accent{background:var(--green);color:var(--accent-text,#162013);font-weight:bold}.transport{display:flex;align-items:center;gap:9px;padding:8px 12px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line);white-space:nowrap}.transport>*{flex:none}.transport label{display:flex;align-items:center;gap:4px;font-size:12px}.transport input[type=number]{width:65px}#dawTime{font:17px monospace;color:var(--cyan);min-width:88px}.record{color:var(--pink)}.record[aria-pressed=true]{background:var(--pink);color:var(--record-text,#181018)}.daw-shell{display:grid;grid-template-columns:235px minmax(0,1fr) 235px;min-height:0;flex:1}.daw-shell>aside{min-height:0;overflow:auto;background:var(--panel);padding:10px}.daw-shell>#dawLibrary{display:flex;flex-direction:column;gap:7px;overflow:hidden;border-right:1px solid var(--line)}.library-heading{display:flex;align-items:center;gap:6px;justify-content:space-between}h2{font:11px monospace;letter-spacing:1px;margin:7px 0;color:var(--muted)}h3{font:11px monospace;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;margin-top:18px}.library-heading button{font-size:12px}.presets{flex:1;min-height:80px;overflow:auto;display:flex;flex-direction:column;gap:3px}.presets button{flex:none;text-align:left;font-size:12px;padding:8px}.presets button.selected{border-color:var(--purple);color:var(--purple)}.library-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}.library-actions button{font-size:11px}.hint{font-size:11px;color:var(--muted);line-height:1.6;margin:5px 0}a{color:var(--cyan)}#dawLibrary nav{font-size:11px}main{min-width:0;min-height:0;display:flex;flex-direction:column}.arrange-actions{display:flex;align-items:center;gap:5px;overflow-x:auto;padding:6px;border-bottom:1px solid var(--line);flex:none;white-space:nowrap}.arrange-actions>*{flex:none}.arrange-actions button,.arrange-actions label,.arrange-actions select{font-size:11px}.arrange-actions label{display:flex;align-items:center;gap:4px}#dawZoom{width:70px}#dawArrangement{position:relative;flex:1;min-height:110px;overflow:auto;overscroll-behavior:contain;--beat:36px;--bar:144px;background:var(--bg)}#dawRuler{position:sticky;top:0;height:28px;z-index:6;background:var(--bg2);border-bottom:1px solid var(--line)}.ruler-label{position:absolute;left:0;top:0;width:170px;height:28px;background:var(--panel);padding:8px;font:10px monospace;z-index:7}.ruler-beats{margin-left:170px;height:100%;position:relative;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--bar) - 1px),var(--line) calc(var(--bar) - 1px),var(--line) var(--bar))}.ruler-beats span{position:absolute;top:7px;font:10px monospace;color:var(--muted);padding-left:5px}.daw-track{height:70px;position:relative;border-bottom:1px solid var(--line)}.track-head{position:sticky;left:0;top:0;width:170px;height:70px;z-index:4;background:var(--panel);border-right:1px solid var(--line);padding:5px 6px;display:flex;flex-direction:column;gap:5px}.track-head.active{border-left:3px solid var(--cyan)}.track-name{background:none;border:0;text-align:left;padding:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track-buttons{display:flex;align-items:center;gap:4px}.track-buttons button{font-size:10px;padding:4px 6px}.track-buttons input{width:58px;font-size:11px;padding:3px}.track-lane{position:absolute;left:170px;top:0;height:70px;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--beat) - 1px),color-mix(in srgb,var(--line) 50%,transparent) calc(var(--beat) - 1px),color-mix(in srgb,var(--line) 50%,transparent) var(--beat));min-width:100px}.daw-clip{position:absolute;top:7px;height:56px;border:1px solid var(--clip-color,var(--purple));background:color-mix(in srgb,var(--clip-color,var(--purple)) 17%,var(--panel));border-radius:5px;overflow:hidden;cursor:grab;touch-action:none;min-width:12px;text-align:left;padding:6px}.daw-clip.selected{outline:2px solid var(--green);outline-offset:-2px}.daw-clip small{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini-notes{height:27px;position:relative;margin-top:3px}.mini-notes i{position:absolute;height:2px;min-width:2px;background:var(--clip-color,var(--purple))}.clip-edge,.note-edge{position:absolute;right:0;top:0;width:9px;height:100%;cursor:ew-resize;background:#fff1;touch-action:none}.clip-ghost{pointer-events:none;opacity:.7;outline:2px dashed var(--cyan);z-index:5}#dawPlayhead{position:absolute;top:28px;bottom:0;left:170px;width:2px;background:var(--pink);z-index:5;pointer-events:none}#dawEditorResize{height:7px;flex:none;cursor:ns-resize;touch-action:none;background:var(--line)}.pattern-editor{height:var(--daw-pattern-height,300px);min-height:170px;max-height:65dvh;display:flex;flex-direction:column;overflow:hidden;flex:none}.editor-heading{display:flex;align-items:center;gap:8px;padding:6px;background:var(--bg2);flex:none}.editor-heading strong{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.editor-tabs{display:flex;gap:3px}.editor-heading button{font-size:11px}.pattern-actions{display:flex;gap:6px;padding:6px;align-items:center;overflow-x:auto;white-space:nowrap;flex:none}.pattern-actions>*{flex:none}.pattern-actions button,.pattern-actions label{font-size:11px}.pattern-actions input{width:65px;font-size:11px}.pattern-actions label{display:flex;align-items:center;gap:4px}.beat-maker{flex:1;min-height:0;overflow:auto;padding:7px;overscroll-behavior:contain}.beat-row{display:flex;gap:4px;margin-bottom:5px;align-items:center;width:max-content;min-width:100%}.beat-label{width:92px;flex:none;font-size:11px;background:none;border:0;text-align:left;white-space:nowrap}.beat-step{width:25px;min-width:25px;height:28px;padding:0;flex:1 0 25px;border-radius:3px;background:var(--panel);touch-action:manipulation}.beat-step:nth-child(4n+2){border-left-color:var(--muted)}.beat-step.on{background:var(--orange);border-color:var(--orange);color:#1b1d17}.beat-step.playing{box-shadow:inset 0 0 0 2px var(--pink)}#dawPianoRoll{overflow:auto;flex:1;min-height:0;overscroll-behavior:contain}#dawPianoGrid{position:relative;--note-row:18px;--note-beat:60px;--note-grid:15px;height:2304px;background-image:repeating-linear-gradient(0deg,transparent 0,transparent 17px,var(--line) 17px,var(--line) 18px),repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--note-grid) - 1px),var(--line) calc(var(--note-grid) - 1px),var(--line) var(--note-grid));background-position:56px 0;touch-action:pan-x pan-y}.piano-label{position:sticky;left:0;width:56px;height:18px;z-index:3;background:var(--panel);border:0;border-bottom:1px solid var(--line);padding:0 5px;text-align:right;font:10px monospace;display:block}.piano-label.black{background:#141712}.piano-note{position:absolute;height:16px;border:1px solid var(--purple);background:var(--purple);border-radius:3px;padding:0;min-width:4px;touch-action:none;z-index:2}.piano-note.selected{outline:2px solid var(--green);outline-offset:-2px}.keyboard-bar{display:flex;align-items:center;gap:5px;padding:6px;border-top:1px solid var(--line);flex:none}.keyboard-bar>button{padding:5px}.keyboard-bar>span{font-size:11px}.keyboard-bar>label{font-size:10px;display:flex;align-items:center;gap:3px}.keyboard-bar input{width:55px}#dawKeyboard{display:flex;height:46px;flex:1;min-width:0;max-width:500px}#dawKeyboard button{flex:1;min-width:0;padding:0;border-radius:0 0 4px 4px;background:#e7e5dc;color:#252721;border-color:#777;font:9px monospace;touch-action:none}#dawKeyboard button.black{background:#171b22;color:#ddd;height:32px}#dawKeyboard button[aria-pressed=true]{background:var(--cyan)}#dawInspector{border-left:1px solid var(--line)}#dawInspector label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);margin:9px 0}#dawInspector input,#dawInspector select{width:100%;font-size:12px}#dawInspector button{font-size:11px}#dawInspector>button{width:100%}.button-pair{display:flex;gap:5px;margin:6px 0}.button-pair>*{flex:1}details{border-top:1px solid var(--line);padding-top:8px;margin:12px 0}summary{font-size:12px;cursor:pointer;color:var(--cyan)}.automation-point{display:grid;grid-template-columns:1fr 1fr 24px;gap:4px;margin:5px 0}.automation-point input{width:100%}footer{display:flex;justify-content:space-between;gap:10px;flex:none;border-top:1px solid var(--line);padding:7px 12px;font:10px monospace;color:var(--muted)}#dawStatus{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#dawStatus.error{color:var(--pink)}#dawCloseInspector{display:none}dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;width:min(620px,calc(100vw - 24px));max-height:85dvh;padding:24px;overflow:auto}dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}dialog h2{font:23px var(--ui-font);color:var(--text);letter-spacing:-.5px;margin:5px 0 18px}dialog p{color:var(--muted);line-height:1.7;font-size:13px}dialog label{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:13px}dialog input:not([type=checkbox]),dialog select{flex:1;min-width:0}dialog>[data-close]{float:right;font-size:20px;padding:1px 8px}.dialog-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.plugin-slot{border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0}.plugin-slot h3{margin:0;border:0;padding:0;color:var(--cyan)}#dawShade{display:none}
+@media(max-width:1180px){.daw-shell{grid-template-columns:190px minmax(0,1fr) 200px}.app-label{display:none}.header-actions{gap:3px}.header-actions button{font-size:11px}#dawName{max-width:130px}.pattern-editor{--daw-pattern-height:280px}.library-actions{grid-template-columns:1fr}}
+@media(max-width:900px){header{min-height:56px;padding:6px;gap:6px;flex-wrap:wrap}.brand{font-size:20px}#dawName{flex:1;max-width:none;font-size:13px}.header-actions{overflow:auto;max-width:100%;flex:none}#dawOpen,#dawSave,#dawHelp{display:none}.header-actions button{min-width:36px;min-height:40px}.transport{padding:5px;gap:6px}.transport button,.transport input,.transport select{min-height:40px}.transport label{font-size:11px}.daw-shell{display:flex;position:relative}.daw-shell>main{flex:1;width:100%}.daw-shell>#dawLibrary,.daw-shell>#dawInspector{display:none;position:fixed;z-index:50;top:108px;bottom:28px;width:min(90vw,320px);height:auto;box-shadow:0 10px 40px #0009;padding:12px;overflow:auto}.daw-shell>#dawLibrary{left:0}.daw-shell>#dawInspector{right:0}.daw-app[data-panel=projects] #dawLibrary{display:flex}.daw-app[data-panel=inspector] #dawInspector{display:block}.daw-app[data-panel=projects] #dawShade,.daw-app[data-panel=inspector] #dawShade{display:block;position:fixed;z-index:40;inset:108px 0 28px;background:#0008;border:0;border-radius:0}#dawCloseInspector{display:block}#dawPresets{min-height:180px;flex:1}.presets button{min-height:40px}.library-actions{grid-template-columns:1fr 1fr}.arrange-actions button,.pattern-actions button{min-height:36px}.track-head{width:135px}.track-lane{left:135px}.ruler-label{width:135px}.ruler-beats{margin-left:135px}.track-buttons input{width:45px}.pattern-editor{height:var(--daw-pattern-height,280px);max-height:60dvh;min-height:180px}.beat-step{min-width:32px;height:34px}.beat-label{width:83px}.keyboard-bar>label{display:none}.keyboard-bar{gap:3px}.keyboard-bar>button{min-width:32px;min-height:38px}#dawKeyboard{height:46px}#dawInspector input,dialog input,dialog select{font-size:16px;min-height:40px}#dawInspector button,dialog button{min-height:40px}#dawPianoGrid{--note-row:22px;height:2816px;background-size:auto;background-image:repeating-linear-gradient(0deg,transparent 0,transparent 21px,var(--line) 21px,var(--line) 22px),repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--note-grid) - 1px),var(--line) calc(var(--note-grid) - 1px),var(--line) var(--note-grid))}.piano-label{height:22px}.piano-note{height:20px}.editor-heading strong{max-width:120px}.editor-heading button{min-height:36px}.pattern-actions{gap:5px}.dialog-grid{gap:7px}footer{padding:6px;font-size:9px}#dawPeak{display:none}}
+@media(max-width:480px){header{gap:5px}#dawName{min-width:50px;width:60px}.brand{font-size:18px}.header-actions button{font-size:10px;min-width:32px;padding:6px}#dawProjectsButton{font-size:0}#dawProjectsButton::after{content:'☰';font-size:18px}#dawExport{padding:6px}.editor-heading{gap:4px}.editor-tabs button{font-size:10px;padding:6px}.editor-heading strong{max-width:80px}.track-head{width:120px}.track-lane{left:120px}.ruler-label{width:120px}.ruler-beats{margin-left:120px}.transport label{font-size:10px}.keyboard-bar>span{font-size:10px}}
+@media(max-height:560px) and (max-width:900px){.pattern-editor{max-height:52dvh;min-height:150px;height:190px}.keyboard-bar{display:none}.transport{padding:3px}.daw-shell>#dawLibrary,.daw-shell>#dawInspector{top:104px}}
+
+.mini-notes svg{display:block;width:100%;height:27px;pointer-events:none}
+
+.daw-track.preset-drop{outline:2px solid var(--cyan);outline-offset:-2px}.clip-ghost{pointer-events:none!important;opacity:.7;z-index:5;border:2px dashed var(--cyan)!important}.clip-ghost.invalid{border-color:var(--pink)!important}
+
+.track-volume-control{display:grid!important;grid-template-columns:1fr 48px;gap:4px;width:100%;align-items:center;margin:3px 0}.track-volume-control>span{grid-column:1/-1;font-size:10px;color:var(--muted)}.track-volume-control input[type=range]{width:100%;min-width:40px;min-height:26px;margin:0;padding:0;touch-action:pan-y}.track-volume-control input[type=number]{width:48px!important;padding:2px!important;font-size:11px}.track-buttons{flex-wrap:wrap}.track-buttons .track-volume-control{flex-basis:100%}.track-buttons button[data-track-action]{flex:1;min-height:25px;font-size:10px}.daw-track{min-height:130px}.track-head{min-height:130px}.track-lane{min-height:130px}@media(max-width:900px){.track-volume-control{grid-template-columns:minmax(0,1fr) 43px}.track-volume-control input[type=number]{width:43px!important}.track-buttons button[data-track-action]{min-height:30px}}
+
+.daw-master-control{display:inline-flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap}.daw-master-control input{width:88px;min-width:45px;margin:0;padding:0}.daw-master-control output{width:34px}@media(max-width:600px){.daw-master-control input{width:64px}.daw-master-control{font-size:10px}}
+
+/* Independent clip transport and zoom share the editor's compact, scrolling controls. */
+.editor-heading{overflow-x:auto}.editor-heading>*{flex-shrink:0}.editor-heading strong{flex-shrink:1;min-width:45px}#dawPatternTime{font:10px monospace;color:var(--muted);white-space:nowrap}#dawPatternPlay[aria-pressed=true]{color:var(--pink);border-color:var(--pink)}#dawPatternSeek,#dawPianoZoom{width:105px;padding:0;min-height:26px;touch-action:pan-y}#dawPianoPlayhead{position:absolute;top:0;bottom:0;width:2px;background:var(--pink);z-index:4;pointer-events:none;box-shadow:0 0 0 1px #0005}#dawPianoPlayhead::before{content:"";position:sticky;display:block;top:0;width:8px;height:8px;background:var(--pink);transform:translateX(-3px) rotate(45deg)}
+@media(max-width:600px){.editor-heading{flex-wrap:wrap;gap:4px}.editor-heading strong{flex:1;max-width:none}.editor-heading #dawPatternTime{font-size:9px}#dawPatternSeek,#dawPianoZoom{width:90px;min-height:32px}.pattern-editor{min-height:215px}}
+
+.daw-clip{min-width:2px}.clip-ghost{padding-left:0;padding-right:0}
+
+.editor-choice-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}.editor-choice-options button{display:flex;flex-direction:column;gap:9px;padding:18px;text-align:left;min-height:130px}.editor-choice-options strong{font-size:17px;color:var(--cyan)}.editor-choice-options span{font-size:12px;line-height:1.5;color:var(--muted)}#dawBeatRows{border-bottom:1px solid var(--line);padding-top:3px;padding-bottom:3px}#dawBeatRows small{font-size:10px;color:var(--muted)}#dawBeatPitch{width:135px}.beat-row-remove{width:24px;min-width:24px;flex:none;padding:0;font-size:13px}.beat-row-remove:disabled{opacity:.3}#dawConvertEditor{font-size:10px}@media(max-width:600px){.editor-choice-options{grid-template-columns:1fr}.editor-choice-options button{min-height:95px;padding:14px}#dawBeatRows small{display:none}.beat-row-remove{min-height:32px}}
+
+.beat-step.beat-accent{border-left-color:var(--muted)}
+
+[hidden]{display:none!important}#dawBeatRows{display:inline-flex;align-items:center;gap:5px;padding:0;border:0}#dawBeatRows small{display:none}
+/* Independent vertical zoom keeps dense songs navigable. */
+.daw-track{height:var(--daw-track-height,88px);min-height:0}.track-head,.track-lane{height:100%}.track-head{padding:5px 6px;gap:3px}.track-buttons{flex-wrap:wrap;gap:3px}.track-buttons button{padding:3px 5px;min-height:22px}.track-buttons .track-volume-control{flex:0 0 100%;margin:0;gap:4px}.track-volume-control>span{display:none}.track-buttons .track-volume-control input[type=range]{height:20px;min-height:20px;padding:0}.track-buttons .track-volume-control input[type=number]{width:45px;padding:1px 3px}.daw-clip{top:5px;height:calc(100% - 10px)}#dawPlayhead{bottom:auto;min-height:calc(100% - 28px)}.beat-row{height:var(--daw-beat-height,32px);min-height:0}.beat-row>button{height:100%;min-height:0!important}.pattern-actions input[type=range],#dawTrackZoom{width:74px}.pattern-actions input[type=number]{width:66px}.pattern-actions{align-items:center}#dawPianoGrid{--note-row:18px;background-size:var(--piano-beat,60px) var(--note-row)}.piano-key{height:var(--note-row,18px)}.piano-note{height:calc(var(--note-row,18px) - 2px)}
+@media(max-width:900px){.track-buttons button{min-height:26px}.track-head{padding:4px}.track-volume-control>input[type=number]{max-width:40px}.pattern-actions label{flex:none}}
+.track-head,.track-lane{min-height:0}.track-buttons .track-volume-control{order:2}.track-buttons button[data-track-action]{min-height:22px;padding:3px;font-size:10px;flex:1}
+@media(max-width:900px){.track-buttons button[data-track-action]{min-height:26px}.track-buttons{gap:2px}.track-head{gap:2px}}
+#dawPianoGrid{background-size:auto;background-image:repeating-linear-gradient(0deg,transparent 0,transparent calc(var(--note-row) - 1px),var(--line) calc(var(--note-row) - 1px),var(--line) var(--note-row)),repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--note-grid) - 1px),var(--line) calc(var(--note-grid) - 1px),var(--line) var(--note-grid))}.piano-label{height:var(--note-row)!important;min-height:0!important;padding:0 3px!important;font-size:clamp(8px,calc(var(--note-row)*.6),11px)}
+.pattern-transport{display:flex;align-items:center;gap:5px;flex:none;order:-1}.pattern-transport output{font:10px monospace;color:var(--muted);white-space:nowrap}
+
+/* Keep instrument filters usable when a mobile library sheet is short. */
+#dawLibrary>input,#dawLibrary>select,#dawLibrary>.library-heading,#dawLibrary>.library-actions,#dawLibrary>.hint,#dawLibrary>nav{flex-shrink:0}
+#dawPresetFamily{display:block;width:100%;max-width:100%;height:42px;min-height:42px;line-height:normal;padding:8px 28px 8px 9px}
+@media(max-width:900px){.daw-shell>#dawLibrary{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}#dawLibrary .presets{flex:1 0 180px;min-height:180px}#dawPresetSearch{min-height:42px}}
+
+/* Every pitch and snap unit has a line; bar lines are stronger and begin after the keyboard. */
+#dawPianoGrid{background-image:linear-gradient(to bottom,color-mix(in srgb,var(--text) 25%,transparent) 1px,transparent 1px),linear-gradient(to right,color-mix(in srgb,var(--text) 28%,transparent) 1px,transparent 1px),linear-gradient(to right,color-mix(in srgb,var(--cyan) 65%,transparent) 1px,transparent 1px);background-size:100% var(--note-row),var(--note-grid) 100%,var(--piano-bar,240px) 100%;background-position:56px 0;background-repeat:repeat}
+.beat-maker{overflow-anchor:none}#dawLoopBarHint{color:var(--cyan);font-size:11px;max-width:240px;white-space:normal}.pattern-actions label small{font-size:10px;color:var(--muted)}
+.vibe-mode .transport{box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--green) calc(var(--vibe,0)*65%),transparent)}
+.vibe-mode .pattern-editor{box-shadow:inset 0 0 calc(var(--vibe,0)*20px) color-mix(in srgb,var(--purple) 25%,transparent)}
+.vibe-mode #dawTime{transform:scale(calc(1 + var(--vibe,0)*.045));transform-origin:center}
+@media(prefers-reduced-motion:reduce){.vibe-mode #dawTime{transform:none}.vibe-mode .pattern-editor{box-shadow:none}}
+
+.track-title{display:flex;min-width:0;align-items:center;gap:3px}.track-title .track-name{flex:1;min-width:0}.track-title>button:last-child{padding:0 4px;min-height:20px;font-size:12px;flex:none}
+
+.pattern-actions input[type=checkbox]{width:auto;min-width:14px}.pattern-actions #dawBeatBar{min-width:48px}
+
+.daw-mobile-only{display:none}
+.piano-label.black{background:var(--bg);color:var(--text)}
+@media(max-width:900px){
+ .daw-app{height:100dvh;overflow:hidden}
+ .daw-app header.dp-app-header{flex-wrap:nowrap;gap:6px;min-height:56px}
+ .daw-app header .brand{flex:none;white-space:nowrap}
+ .daw-app header #dawName{flex:1;min-width:0;max-width:none;width:0;font-size:16px}
+ .daw-app header .header-actions{flex:none;flex-wrap:nowrap!important;gap:5px}
+ .daw-app header .header-actions>*{display:none!important}
+ .daw-app header .header-actions>:is(#dawMobileProjectsToggle,#dawMobileMenu,#dawExport){display:inline-flex!important;align-items:center;justify-content:center;min-height:44px!important;padding:0 9px;font-size:13px}
+ .daw-app :is(#dawMobileProjectsToggle,#dawMobileMenu){width:44px;padding:0;font-size:21px}
+ .daw-app .transport{display:grid;grid-template-columns:auto auto minmax(64px,1fr) auto auto;padding:4px 6px;gap:4px;overflow:visible;white-space:normal}
+ .daw-app .transport button{min-height:42px;padding:4px 8px;font-size:12px;line-height:1.15}
+ .daw-app .transport #dawTime{min-width:40px;text-align:center;font-size:10px}
+ .daw-app .daw-shell{min-width:0;overflow:hidden}
+ .daw-app .daw-shell>main{min-width:0;overflow:hidden}
+ .daw-app .arrange-actions{display:flex;flex-wrap:wrap;overflow:visible;align-items:stretch;padding:5px;gap:4px}
+ .daw-app .arrange-actions button{min-height:44px;min-width:38px;padding:4px 7px;font-size:12px}
+ .daw-app :is(#dawMobileTrack,#dawMobileArrange,#dawMobileSession){display:inline-flex;align-items:center;justify-content:center}
+ .daw-app #dawMobileArrange{margin-inline-start:auto}
+ .daw-app #dawEditorResize,.daw-app .pattern-editor{display:none}
+ .daw-app[data-daw-screen=pattern] :is(.arrange-actions,#dawArrangement){display:none}
+ .daw-app[data-daw-screen=pattern] .pattern-editor{display:flex;flex:1 1 auto;min-height:0;height:auto;max-height:none}
+ .daw-app #dawArrangement{min-height:0;touch-action:pan-x pan-y}
+ .daw-app:not([data-daw-move=true]) #dawArrangement:not(.box-select-armed) .daw-clip{touch-action:pan-x pan-y}
+ .daw-app[data-daw-piano-scroll=true] #dawPianoRoll,.daw-app[data-daw-piano-scroll=true] #dawPianoRoll *{touch-action:pan-x pan-y}
+ .daw-app .pattern-editor .editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;overflow:visible}
+ .daw-app .editor-heading .editor-tabs{grid-column:1/-1;order:-2;display:grid;grid-template-columns:1fr 1fr}
+ .daw-app .editor-heading :is(.editor-tabs,.pattern-transport,.daw-mobile-clip-actions) button{min-height:40px;font-size:12px;padding:4px 6px}
+ .daw-app .editor-heading #dawPatternTitle{grid-column:1/-1;max-width:none;line-height:1.3}
+ .daw-app .editor-heading .pattern-transport{min-width:0;flex-wrap:wrap;order:0;gap:3px}
+ .daw-app .editor-heading #dawPatternTime{font-size:10px}
+ .daw-app .daw-mobile-clip-actions{display:flex;gap:3px}
+ .daw-app .pattern-actions{overflow:visible;min-height:0;padding:3px 7px;white-space:normal}
+ .daw-app .pattern-actions :is(select,input){font-size:16px}
+ .daw-app .pattern-actions select{min-height:36px}
+ .daw-app :is(.beat-maker,#dawPianoRoll){min-height:0;flex:1;overscroll-behavior:contain}
+ .daw-app .keyboard-bar{display:none;min-width:0;overflow:hidden;padding:4px}
+ .daw-app[data-daw-keys=true] .keyboard-bar{display:flex}
+ .daw-app #dawKeyboard{height:44px}
+ .daw-app #dawKeyboard button{min-width:0;padding:0;font-size:9px}
+ .daw-app .daw-mobile-dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;gap:4px;padding:4px 5px;border-top:1px solid var(--line);background:var(--bg2)}
+ .daw-app .daw-mobile-dock button{min-width:0;min-height:44px;padding:3px;font-size:13px;white-space:nowrap}
+ .daw-app .daw-mobile-dock button[aria-pressed=true],.daw-app .daw-mobile-dock button[aria-expanded=true]{border-color:var(--green);color:var(--green)}
+ .daw-app #dawStatus{font:11px/1.25 var(--ui-font,system-ui);white-space:normal;overflow-wrap:anywhere}
+ .daw-app footer{padding:4px 7px max(4px,env(safe-area-inset-bottom))}
+ .daw-app .daw-shell>#dawLibrary,.daw-app .daw-shell>#dawInspector{position:absolute;top:0;bottom:0;width:min(100%,420px);min-width:0;max-width:100%;overscroll-behavior:contain;overflow:auto}
+ .daw-app[data-panel=instruments] #dawLibrary{display:flex}
+ .daw-app #dawShade:not([hidden]){display:block;position:absolute;inset:0;z-index:40;background:#0008;border:0;border-radius:0;width:100%;height:100%;padding:0}
+ .daw-app .daw-drawer-heading{display:flex;justify-content:space-between;gap:6px;align-items:center;position:sticky;top:-12px;background:var(--panel);z-index:2;flex:none}
+ .daw-app .daw-drawer-heading h2{margin:0;font-size:16px}
+ .daw-app .daw-drawer-heading button{min-height:44px;min-width:44px}
+ .daw-app #dawLibrary .presets{flex:none;min-height:0;max-height:none;overflow:visible}
+ .daw-app #dawLibrary :is(input,select){font-size:16px;max-width:100%}
+ .daw-app #dawLibrary button{min-height:42px}
+ .daw-app #dawInspector :is(input,select,fieldset),.daw-app dialog :is(input,select,fieldset){min-width:0;max-width:100%}
+ .daw-app .daw-mobile-sheet,.daw-app dialog[aria-label="Mixer buses"]{box-sizing:border-box;width:min(460px,calc(100% - 20px));padding:15px;max-height:calc(100dvh - 24px);overflow:auto}
+ .daw-app .daw-mobile-sheet h2{font-size:18px;padding-right:35px}
+ .daw-app .daw-mobile-sheet button{min-height:42px;white-space:normal}
+ .daw-app .daw-sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .daw-app .daw-sheet-fields{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+ .daw-app .daw-sheet-fields label{box-sizing:border-box;min-width:0;max-width:100%;margin:0}
+ .daw-app .daw-sheet-fields>label{flex:1 0 calc(50% - 8px)}
+ .daw-app .daw-sheet-fields>label:has(input[type=range]),.daw-app .daw-sheet-fields>.beat-row-controls{flex-basis:100%}
+ .daw-app .daw-sheet-fields label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+ .daw-app .daw-sheet-fields label>input[type=checkbox]{width:auto;min-height:18px;min-width:18px}
+ .daw-app .daw-sheet-fields :is(input,select){font-size:16px}
+ .daw-app .daw-sheet-fields small{white-space:normal;font-size:11px}
+ .daw-app .daw-sheet-fields .beat-row-controls{display:flex;flex-wrap:wrap;gap:6px}
+}
+@media(max-width:360px){
+ .daw-app header .brand-word{display:none}
+ .daw-app header .brandmark{margin-right:0}
+}
+@media(max-width:900px){
+ .daw-app header.dp-app-header .header-actions>.dp-top-controls{display:none!important}
+}
+@media(max-width:900px){
+ .daw-app .editor-heading .pattern-transport{grid-column:1;grid-row:2}
+ .daw-app .editor-heading .daw-mobile-clip-actions{grid-column:2;grid-row:2}
+ .daw-app .editor-heading #dawPatternTitle{grid-row:3}
+ .daw-app .track-title .track-name{min-height:32px}
+ .daw-app .track-title>button:not(.track-name),.daw-app .track-buttons [data-track-action]{display:none}
+ .daw-app .track-buttons>button{min-height:36px;flex:1;font-size:11px}
+ .daw-app #dawCloneTrack{display:block}
+}
+
+@media(min-width:901px) {
+  .daw-app :is(#dawMobileProjectsToggle,#dawMobileMenu) { display:none!important; }
+}
+
+#dawRuler .ruler-label {
+  position: sticky;
+  inset-inline-start: 0;
+  float: inline-start;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ruler-beats span { white-space: nowrap; }
+.ruler-beats .ruler-end { transform: translateX(-100%); padding-inline: 0 4px; }
+.daw-clip .mini-notes { overflow: hidden; }
+
+/* ==========================================================================
+   Studio additions
+   ========================================================================== */
+:root{--ruler-h:38px}
+/* Re-rendering rebuilds these lists; browser scroll anchoring would otherwise nudge them. */
+#dawPresets,#dawLibrary,#dawInspector,#dawArrangement,#dawBeatMaker,#dawPianoRoll,#mainContent{overflow-anchor:none}
+#dawRuler{height:var(--ruler-h)}
+.ruler-label,#dawRuler .ruler-label{height:var(--ruler-h)}
+#dawPlayhead{top:var(--ruler-h);min-height:calc(100% - var(--ruler-h))}
+#dawTracks{position:relative}
+.beat-maker{position:relative}
+
+/* ---- Track volume: room for 1000% ---- */
+html body .track-volume-control{grid-template-columns:minmax(0,1fr) 58px}
+html body .track-volume-control input[type=number],html body .track-buttons .track-volume-control input[type=number]{width:58px!important}
+
+/* ---- Collapsible side panels ---- */
+.heading-actions{display:inline-flex;align-items:center;gap:6px}
+.pane-min{width:28px;height:28px;padding:0!important;display:inline-grid;place-items:center;border-radius:8px;color:var(--muted);flex:none}
+.pane-min:hover{color:var(--cyan);border-color:var(--cyan)}
+.pane-rail{display:none;flex-direction:column;align-items:center;gap:14px;width:100%;height:100%;padding:12px 0;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer}
+.pane-rail .rail-arrow{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;background:var(--bg);transition:transform .18s,border-color .18s,color .18s}
+.pane-rail .rail-text{writing-mode:vertical-rl;font:600 11px/1 var(--ui-font);letter-spacing:.24em;text-transform:uppercase}
+.pane-rail:not(.pane-rail-right) .rail-text{transform:rotate(180deg)}
+.pane-rail:hover,.pane-rail:focus-visible{color:var(--text);border-color:transparent;background:color-mix(in srgb,var(--cyan) 8%,transparent)}
+.pane-rail:hover .rail-arrow,.pane-rail:focus-visible .rail-arrow{border-color:var(--cyan);color:var(--cyan);transform:scale(1.08)}
+@media(min-width:901px){
+  .daw-shell.lib-min{--editor-left:42px!important;grid-template-columns:42px 7px minmax(240px,1fr) 7px var(--editor-right,235px)}
+  .daw-shell.insp-min{--editor-right:42px!important;grid-template-columns:var(--editor-left,235px) 7px minmax(240px,1fr) 7px 42px}
+  .daw-shell.lib-min.insp-min{grid-template-columns:42px 7px minmax(240px,1fr) 7px 42px}
+  .daw-shell.lib-min>#dawLibrary,.daw-shell.insp-min>#dawInspector{padding:0;overflow:hidden}
+  .daw-shell.lib-min>#dawLibrary>:not(.pane-rail),.daw-shell.insp-min>#dawInspector>:not(.pane-rail){display:none!important}
+  .daw-shell.lib-min>#dawLibrary>.pane-rail,.daw-shell.insp-min>#dawInspector>.pane-rail{display:flex}
+  .daw-shell.lib-min>.editor-pane-left,.daw-shell.insp-min>.editor-pane-right{pointer-events:none;opacity:.4}
+}
+@media(max-width:900px){.pane-min,.pane-rail{display:none!important}}
+
+/* ---- Instrument dropdown + pitch ---- */
+.inspector-instrument{margin:10px 0 16px!important;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.inspector-instrument select{font-weight:600;border-color:color-mix(in srgb,var(--purple) 55%,var(--line));background:color-mix(in srgb,var(--purple) 8%,var(--bg))}
+.pitch-control{display:grid;gap:7px;margin:12px 0}
+.pitch-label{font-size:11px;color:var(--muted)}
+.pitch-label small{font-size:10px;opacity:.75;margin-left:4px}
+.pitch-row{display:grid;grid-template-columns:minmax(0,38px) minmax(0,32px) minmax(0,1fr) minmax(0,32px) minmax(0,38px);gap:4px;align-items:stretch}
+.pitch-row button{padding:5px 0!important;font:600 11px var(--ui-font);min-height:30px}
+.pitch-row input{text-align:center;font-weight:600}
+.pitch-readout{display:block;font-size:11px;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pitch-foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:5px}
+.pitch-foot button{font-size:11px!important;padding:6px 6px!important;white-space:nowrap;min-height:30px}
+#dawInspector .wave-edit-button{display:flex;align-items:center;justify-content:center;gap:9px;margin:10px 0 4px;padding:10px 12px;font-weight:600;border-color:color-mix(in srgb,var(--purple) 60%,var(--line));background:color-mix(in srgb,var(--purple) 10%,var(--bg))}
+#dawInspector .wave-edit-button:hover:not(:disabled){border-color:var(--purple);color:var(--purple)}
+.wave-edit-button .wave-state:not(:empty){font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:var(--purple);color:#fff}
+.wave-edit-button svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- Song loop on the ruler ---- */
+.loop-toggle{position:absolute;right:6px;bottom:5px;display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:999px;font:600 10px/16px var(--ui-font);letter-spacing:.04em;color:var(--muted)}
+.loop-toggle[aria-pressed=true]{color:var(--green);border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
+.ruler-label{padding-right:62px}
+.loop-bar{position:absolute;left:0;right:0;bottom:0;height:15px;cursor:crosshair;background:color-mix(in srgb,var(--cyan) 7%,transparent);border-top:1px solid color-mix(in srgb,var(--line) 75%,transparent);touch-action:none}
+.loop-bar .loop-region{position:absolute;top:1px;bottom:0;min-width:3px;border-radius:4px 4px 0 0;cursor:grab;border:1px dashed color-mix(in srgb,var(--muted) 60%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 16%,transparent) 0 6px,transparent 6px 12px)}
+.loop-bar .loop-region.loop-on{border:1px solid var(--green);background:linear-gradient(180deg,color-mix(in srgb,var(--green) 34%,transparent),color-mix(in srgb,var(--green) 16%,transparent))}
+.loop-bar .loop-region:active{cursor:grabbing}
+.loop-bar .loop-label{position:absolute;left:12px;right:12px;top:0;padding:0;font:700 9px/13px var(--ui-font);letter-spacing:.09em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.loop-bar .loop-flag{position:absolute;bottom:0;width:14px;height:100%;padding:0;border:0;border-radius:0;background:transparent;cursor:ew-resize;overflow:visible;z-index:2}
+.loop-bar .loop-flag-start{left:-1px}
+.loop-bar .loop-flag-end{right:-1px}
+.loop-bar .loop-flag::before{content:"";position:absolute;bottom:0;width:2px;top:-22px;background:var(--muted)}
+.loop-bar .loop-flag-start::before{left:0}
+.loop-bar .loop-flag-end::before{right:0}
+.loop-bar .loop-region.loop-on .loop-flag::before{background:var(--green)}
+.loop-bar .loop-flag .loop-flag-cap{position:absolute;top:-22px;width:0;height:0;padding:0;border:6px solid transparent}
+.loop-bar .loop-flag-start .loop-flag-cap{left:2px;border-left:9px solid var(--muted);border-top-width:5px;border-bottom-width:5px;border-right:0}
+.loop-bar .loop-flag-end .loop-flag-cap{right:2px;border-right:9px solid var(--muted);border-top-width:5px;border-bottom-width:5px;border-left:0}
+.loop-bar .loop-region.loop-on .loop-flag-start .loop-flag-cap{border-left-color:var(--green)}
+.loop-bar .loop-region.loop-on .loop-flag-end .loop-flag-cap{border-right-color:var(--green)}
+.loop-bar .loop-flag:hover::before,.loop-bar .loop-flag:focus-visible::before{width:3px}
+.loop-bar .loop-flag:focus-visible{outline:2px solid var(--cyan);outline-offset:0}
+#dawLoopShade{position:absolute;top:var(--ruler-h);left:170px;width:0;height:0;z-index:1;pointer-events:none;opacity:.5;background:color-mix(in srgb,var(--muted) 10%,transparent);border-left:1px dashed color-mix(in srgb,var(--muted) 70%,transparent);border-right:1px dashed color-mix(in srgb,var(--muted) 70%,transparent)}
+#dawLoopShade.loop-on{opacity:1;background:color-mix(in srgb,var(--green) 7%,transparent);border-left-color:var(--green);border-right-color:var(--green)}
+
+/* ---- Bar divisions inside long patterns ---- */
+.daw-clip .clip-bar-mark{position:absolute;top:0;bottom:0;width:0;margin:0;padding:0;border-left:1px dashed color-mix(in srgb,var(--clip-color,var(--purple)) 75%,var(--text));opacity:.85;pointer-events:none;font-style:normal;z-index:1}
+.daw-clip .clip-bar-mark::before{content:"";position:absolute;top:0;left:-4px;border:4px solid transparent;border-top-color:var(--clip-color,var(--purple));border-bottom:0}
+.daw-clip .clip-bar-mark::after{content:attr(data-bar);position:absolute;top:3px;left:5px;font:700 8px/1 var(--ui-font);letter-spacing:.04em;color:color-mix(in srgb,var(--clip-color,var(--purple)) 80%,var(--text))}
+.daw-clip .clip-bar-mark.compact::after{display:none}
+
+/* ---- Instrument placement preview ---- */
+.drop-active .daw-track{transition:transform .16s ease}
+.daw-track.drop-shift{transform:translateY(var(--drop-shift,0))}
+#dawArrangement.preset-dragging{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--cyan) 55%,transparent)}
+#dawDropGhost{position:absolute;left:0;z-index:5;display:flex;pointer-events:none;box-sizing:border-box;border-top:2px solid var(--cyan);border-bottom:2px solid var(--cyan);background:color-mix(in srgb,var(--ghost-color,var(--purple)) 13%,var(--bg));box-shadow:0 0 0 1px color-mix(in srgb,var(--cyan) 35%,transparent),0 8px 26px #0004;animation:dawGhostIn .16s ease-out}
+#dawDropGhost .ghost-head{position:sticky;left:0;z-index:2;flex:0 0 170px;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 12px;background:color-mix(in srgb,var(--ghost-color,var(--purple)) 22%,var(--panel));border-right:1px solid var(--line);min-width:0}
+#dawDropGhost .ghost-head b{font:700 11px var(--ui-font);letter-spacing:.06em;color:var(--cyan);text-transform:uppercase}
+#dawDropGhost .ghost-head span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+#dawDropGhost .ghost-lane{position:relative;flex:1;min-width:0}
+#dawDropGhost .ghost-clip{position:absolute;top:5px;bottom:5px;border:2px dashed var(--ghost-color,var(--purple));border-radius:5px;background:color-mix(in srgb,var(--ghost-color,var(--purple)) 22%,transparent);padding:5px 7px}
+#dawDropGhost .ghost-clip small{font-size:10px;color:var(--text);opacity:.85;white-space:nowrap}
+#dawDropGhost.ghost-replace{border:0;background:transparent;box-shadow:none;align-items:center;justify-content:flex-start}
+#dawDropGhost.ghost-replace b{padding:6px 14px;border-radius:999px;background:var(--cyan);color:#06222a;font:700 12px var(--ui-font);box-shadow:0 6px 18px #0005}
+.daw-track.preset-drop{outline:2px solid var(--cyan);outline-offset:-2px;background:color-mix(in srgb,var(--cyan) 7%,transparent)}
+.preset-drag-chip{position:fixed;top:-200px;left:-200px;padding:7px 14px;border-radius:999px;background:var(--cyan);color:#06222a;font:700 12px var(--ui-font);white-space:nowrap}
+@keyframes dawGhostIn{from{opacity:0;transform:scaleY(.6)}to{opacity:1;transform:none}}
+@keyframes dawArriveHead{0%{box-shadow:inset 4px 0 0 var(--cyan),0 0 0 2px var(--cyan)}100%{box-shadow:inset 3px 0 0 transparent,0 0 0 2px transparent}}
+@keyframes dawArriveClip{0%{box-shadow:0 0 0 3px var(--cyan),0 0 22px var(--cyan)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:no-preference){.daw-track.track-arrive .track-head{animation:dawArriveHead 1.5s ease-out}.daw-track.track-arrive .daw-clip{animation:dawArriveClip 1.5s ease-out}}
+
+/* ---- Zoom, note tools, selection ---- */
+.zoom-group{display:inline-flex;align-items:center;gap:4px}
+.zoom-group button{min-width:28px;padding:5px 7px;font-weight:600}
+.note-tools{display:inline-flex;align-items:center;gap:5px;padding:0 10px;margin:0 2px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.note-tools button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.note-tools svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#dawNoteCount{font:10px monospace;color:var(--cyan);min-width:0;white-space:nowrap}
+#dawNoteCount:empty{display:none}
+#dawNoteBox[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,var(--bg))}
+.note-box-mode .beat-maker,.note-box-mode #dawPianoRoll{cursor:crosshair}
+/* Default: cells stretch to fill the row. Zoomed: explicit widths, extra width scrolls. */
+.beat-maker.beat-zoomed .beat-step{flex:0 0 var(--beat-step-w);width:var(--beat-step-w);min-width:0}
+.beat-row>.beat-label{position:sticky;left:7px;z-index:3;background:var(--bg);box-shadow:-7px 0 0 var(--bg),4px 0 0 var(--bg)}
+.beat-row>.beat-row-remove{position:sticky;left:103px;z-index:3;background:var(--bg);box-shadow:4px 0 0 var(--bg)}
+.beat-row>.beat-row-remove:disabled{opacity:1;color:color-mix(in srgb,var(--text) 28%,var(--bg))}
+.beat-step.on.selected,.piano-note.selected{outline:2px solid var(--cyan);outline-offset:1px;box-shadow:0 0 0 4px color-mix(in srgb,var(--cyan) 24%,transparent)}
+.marquee-hit{outline:2px dashed var(--cyan)!important;outline-offset:1px}
+.note-marquee{position:absolute;z-index:8;pointer-events:none;border:1px solid var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,transparent);border-radius:3px}
+.beat-dragging{cursor:grabbing;user-select:none}
+.beat-step.beat-moving{position:relative;z-index:6;box-shadow:0 8px 16px #0006;transition:none}
+.beat-step.beat-dup-ghost{position:relative;z-index:6;opacity:.8;pointer-events:none;outline:1px dashed var(--text)}
+.piano-note.note-dup-ghost{opacity:.7;outline:1px dashed var(--text);pointer-events:none;z-index:5}
+#dawBeatRestoreRows{font-size:11px}
+
+/* ---- Waveform editor ---- */
+.wave-dialog{--wave-accent:var(--cyan);width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.wave-dialog h2{margin-bottom:4px}
+.wave-sub{margin:0 0 16px;font-size:12px}
+.wave-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:12px}
+.wave-shapes-label{font:600 10px var(--ui-font);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#dawWaveShapes{display:flex;flex-wrap:wrap;gap:5px}
+#dawWaveShapes button{padding:5px 12px;border-radius:999px;font-size:12px}
+.wave-dialog .wave-smooth{margin:0 0 0 auto;font-size:12px}
+.wave-stage{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px;touch-action:none}
+#dawWaveSvg{display:block;width:100%;height:auto;max-height:40vh;user-select:none}
+.wave-plot{fill:color-mix(in srgb,var(--bg2) 55%,var(--bg));stroke:var(--line)}
+.wave-grid{stroke:var(--line);stroke-width:1;opacity:.85}
+.wave-grid-v{opacity:.45}
+.wave-zero{stroke:var(--muted);opacity:.85}
+.wave-axis{fill:var(--muted);font:10px var(--ui-font)}
+.wave-area{stroke:none}
+.wave-curve{fill:none;stroke:var(--wave-accent);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--wave-accent) 50%,transparent))}
+.wave-point{cursor:grab;outline:none}
+.wave-hit{fill:transparent}
+.wave-ring{fill:transparent;stroke:var(--wave-accent);stroke-width:1.5;opacity:0;transition:opacity .12s}
+.wave-dot{fill:var(--panel);stroke:var(--wave-accent);stroke-width:2.6;transition:fill .12s}
+.wave-point:hover .wave-ring,.wave-point:focus-visible .wave-ring,.wave-point.is-selected .wave-ring{opacity:.7}
+.wave-point.is-dragging{cursor:grabbing}
+.wave-point.is-dragging .wave-dot{fill:var(--wave-accent)}
+.wave-meta{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--muted);margin:9px 2px 10px}
+.wave-harmonics{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 8px}
+#dawWaveSpectrum{display:block;width:100%;height:54px}
+.wave-bar{fill:color-mix(in srgb,var(--wave-accent) 70%,var(--purple))}
+.wave-harmonics-label{position:absolute;right:12px;top:7px;font:600 9px var(--ui-font);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.wave-numbers{margin:14px 0 2px;padding-top:10px}
+.wave-numbers>summary{font-size:12px}
+#dawWaveRows{display:grid;gap:6px;margin:4px 0 10px;max-height:min(200px,26vh);overflow:auto;padding:2px 4px 2px 0}
+.wave-row{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 34px;gap:10px;align-items:center}
+.wave-row-head{margin-top:10px;font:600 10px var(--ui-font);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-right:4px}
+.wave-row-index{font:700 11px monospace;color:var(--muted);text-align:center}
+.wave-row input{width:100%;font-size:12px;padding:6px 8px;margin:0}
+.wave-row-remove{height:32px;padding:0!important;font-size:15px}
+.wave-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.wave-actions .spacer{flex:1}
+@media(max-width:600px){.wave-dialog .wave-smooth{margin-left:0}.wave-meta span:first-child{display:none}.wave-row{grid-template-columns:22px 1fr 1fr 30px;gap:6px}}
+
+#dawInstrumentName{display:none}
+#dawInspector h3:has(+ #dawInstrumentName){display:none}
+.editor-heading{overflow-y:hidden}
+
+body.daw-app{zoom:var(--daw-zoom,1);height:calc(100dvh / var(--daw-zoom,1))!important;max-height:calc(100dvh / var(--daw-zoom,1))}
+.daw-master-control .daw-master-num{width:4.4em;text-align:right}
+.daw-master-control .daw-master-pct{margin-left:-2px;color:var(--muted)}
