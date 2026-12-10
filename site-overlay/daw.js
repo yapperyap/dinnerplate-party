@@ -1428,7 +1428,7 @@
   const phoneControls=[
     ["dawMobileSessionFields",["dawRecordAlong","dawMidiRecord","dawMasterSlider","dawTempo","dawMeter","dawVibe","dawLoop","dawMetro","dawSessionSettings"]],
     ["dawMobileArrangeFields",["dawBoxSelect","dawCopy","dawCut","dawPaste","dawDuplicate","dawDelete","dawSnap","dawGrid","dawTrackZoom","dawZoom","dawZoomOut","dawZoomIn","dawZoomFit"]],
-    ["dawMobilePatternFields",["dawBeatRows","dawLoopBarHint","dawBeatColumns","dawBeatZoom","dawBeatWidth","dawNoteBox","dawNoteDuplicate","dawNoteDelete","dawPianoHeight","dawPatternSeek","dawPianoZoom","dawPatternLength","dawQuantize","dawHumanize","dawTransposeDown","dawTransposeUp","dawSelectNotes","dawClearNotes","dawKeyVelocity","dawInspectorButton"]]
+    ["dawMobilePatternFields",["dawBeatRows","dawLoopBarHint","dawBeatColumns","dawBeatZoom","dawBeatWidth","dawNoteBox","dawNoteDuplicate","dawNoteDelete","dawBarDuplicate","dawBarFill","dawPianoHeight","dawPatternSeek","dawPianoZoom","dawPatternLength","dawQuantize","dawHumanize","dawTransposeDown","dawTransposeUp","dawSelectNotes","dawClearNotes","dawKeyVelocity","dawInspectorButton"]]
   ].map(([target,ids])=>[$(target),ids.map(id=>{
     const control=$(id),node=control.closest("label")||control,home=document.createComment(id);
     node.before(home);
@@ -2558,6 +2558,7 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     $("dawNoteBox").disabled = !midi;
     $("dawNoteDuplicate").disabled = !n;
     $("dawNoteDelete").disabled = !n;
+    for (const id of ["dawBarDuplicate", "dawBarFill"]) $(id).disabled = !midi || !!c.repeat;
     $("dawNoteCount").textContent = n ? n + " selected" : "";
   }
   function syncWaveButton(t) {
@@ -2801,6 +2802,57 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     if (noteMode() && noteSelection.size) duplicateNotes();
     else $("dawDuplicate").click();
   }
+
+
+  /* Whole-bar tools: copy the bar being edited into the next bar, or repeat it across the whole pattern. */
+  const barSpan = (c) => project.meter;
+  const notesInBar = (c, bar) => c.notes.filter((n) => n.start >= bar * barSpan(c) - 1e-6 && n.start < (bar + 1) * barSpan(c) - 1e-6);
+  const shownBar = () => Math.max(0, +$("dawBeatBar").value || 0);
+  function barToolsReady(c) {
+    if (c?.type !== "midi") throw Error("Choose a beat or piano pattern first.");
+    if (c.repeat) throw Error("Turn Loop off first. A looping pattern already repeats its bar.");
+    return c;
+  }
+  function writeBars(c, source, targets, label) {
+    const m = barSpan(c), src = notesInBar(c, source);
+    if (!src.length) throw Error("Bar " + (source + 1) + " is empty. Add notes to it first.");
+    const last = Math.max(...targets);
+    if ((last + 1) * m > 4096 - c.start) throw Error("The pattern cannot grow past the end of the song.");
+    let made = 0;
+    edit(() => {
+      noteSelection.clear();
+      const gone = new Set(c.notes.filter((n) => targets.some((t) => n.start >= t * m - 1e-6 && n.start < (t + 1) * m - 1e-6)).map((n) => n.id));
+      c.notes = c.notes.filter((n) => !gone.has(n.id));
+      for (const t of targets) for (const n of src) {
+        const copy = { ...clone(n), id: C.id(), start: n.start + (t - source) * m };
+        c.notes.push(copy);
+        noteSelection.add(copy.id);
+        made++;
+      }
+      const end = (last + 1) * m;
+      c.editorLength = Math.max(c.editorLength || 16, end);
+      c.length = Math.max(c.length, end);
+    });
+    status(label + " · " + made + " note" + (made === 1 ? "" : "s") + " written to " + targets.length + " bar" + (targets.length === 1 ? "" : "s") + ". Undo restores the old bars.");
+    return made;
+  }
+  function duplicateBar() {
+    const c = barToolsReady(clip()), source = shownBar();
+    writeBars(c, source, [source + 1], "Bar " + (source + 1) + " copied to bar " + (source + 2));
+    $("dawBeatBar").value = Math.min(source + 1, $("dawBeatBar").options.length - 1);
+    renderPattern();
+  }
+  function fillPattern() {
+    const c = barToolsReady(clip()), source = shownBar(), total = Math.max(1, Math.ceil(editorSpan(c) / barSpan(c)));
+    const targets = [];
+    for (let i = 0; i < total; i++) if (i !== source) targets.push(i);
+    if (!targets.length) throw Error("The pattern has only one bar. Use Duplicate bar to make it longer.");
+    writeBars(c, source, targets, "Bar " + (source + 1) + " repeated across the pattern");
+    $("dawBeatBar").value = source;
+    renderPattern();
+  }
+  on("dawBarDuplicate", duplicateBar);
+  on("dawBarFill", fillPattern);
 
   setupPresetDrop();
   buildInstrumentSelect();
