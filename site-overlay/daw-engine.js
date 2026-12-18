@@ -105,7 +105,7 @@
     let preset = t.type === "drums" ? window.DAWPresets.drums[C.clamp(pitch, 35, 81) - 35]?.p : window.DAWPresets.instruments[t.program]?.p;
     if (!preset) return nodes;
     if (economy) preset = preset.slice(0, 1);
-    const oscillators = [], gains = [], frequencies = [], f = 440 * 2 ** ((pitch - 69) / 12), drum = t.type === "drums", kit = t.kit || "standard", tune = drum ? { deep: 0.8, tight: 1.2, brush: 1.06, lofi: 0.9 }[kit] || 1 : 1;
+    const oscillators = [], gains = [], frequencies = [], f = 440 * 2 ** ((pitch - 69) / 12), drum = t.type === "drums", kit = t.kit || "standard", tune = drum ? ({ deep: 0.8, tight: 1.2, brush: 1.06, lofi: 0.9 }[kit] || 1) * 2 ** (C.clamp(+t.transpose || 0, -48, 48) / 12) : 1;
     for (let i = 0; i < preset.length; i++) {
       const p = preset[i], g = ctx.createGain();
       let destination = output, scale = (velocity / 127) ** 2, frequency = f * p.t + p.f;
@@ -360,10 +360,11 @@
       let cursor = 0;
       return { master, meter, tracks, plugins, pump, refresh, sources, noteOff(trackId, pitch) {
         const t = p.tracks.find((t2) => t2.id === trackId), out = tracks.get(trackId);
-        if (out?.instrument) out.instrument.audioNode.scheduleEvents({ type: "wam-midi", time: ctx.currentTime, data: { bytes: [128 | (t.type === "drums" ? 9 : 0), pitch, 0] } });
+        if (out?.instrument) out.instrument.audioNode.scheduleEvents({ type: "wam-midi", time: ctx.currentTime, data: { bytes: [128 | (t.type === "drums" ? 9 : 0), t.type === "drums" ? pitch : C.clamp(pitch + (t.transpose || 0), 0, 127), 0] } });
       }, note(trackId, pitch, velocity, length = 0.35) {
         const t = p.tracks.find((t2) => t2.id === trackId), out = tracks.get(trackId);
         if (!out || t.type === "audio") return [];
+        pitch = t.type === "drums" ? pitch : C.clamp(pitch + (t.transpose || 0), 0, 127);
         if (out.instrument) {
           const ch = t.type === "drums" ? 9 : 0;
           out.instrument.audioNode.scheduleEvents({ type: "wam-midi", time: ctx.currentTime, data: { bytes: [144 | ch, pitch, velocity] } }, { type: "wam-midi", time: ctx.currentTime + length, data: { bytes: [128 | ch, pitch, 0] } });

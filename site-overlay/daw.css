@@ -332,3 +332,73 @@ html body .track-volume-control input[type=number],html body .track-buttons .tra
 body.daw-app{zoom:var(--daw-zoom,1);height:calc(100dvh / var(--daw-zoom,1))!important;max-height:calc(100dvh / var(--daw-zoom,1))}
 .daw-master-control .daw-master-num{width:4.4em;text-align:right}
 .daw-master-control .daw-master-pct{margin-left:-2px;color:var(--muted)}
+
+/* ---- December additions: instrument search, note ranges, rulers, row menu, confirm, drop import ---- */
+#dawInstrumentSearch{width:100%;min-height:36px;font-size:13px;padding:6px 10px 6px 30px;margin:2px 0 4px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8b80' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") no-repeat 9px 50%/14px 14px}
+#dawInstrumentSearch:focus{border-color:var(--purple)}
+#dawInstrumentSearch.no-match{border-color:var(--pink)}
+#dawInstrumentSearch:disabled{opacity:.55}
+.pattern-actions #dawBeatRange{width:128px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.beat-range-field{gap:5px}
+
+/* Note resize handles on both ends; narrow notes keep a grabbable middle. */
+.piano-note .note-edge{width:clamp(3px,28%,9px)}
+.piano-note .note-edge-left{left:0;right:auto}
+.piano-note .note-edge:hover{background:color-mix(in srgb,#fff 28%,transparent)}
+
+/* Press and swipe across keys. */
+#dawKeyboard,#dawKeyboard button,.piano-label,.beat-label{user-select:none;-webkit-user-select:none}
+.piano-label.key-gliding,.beat-row>.beat-label.key-gliding{background:color-mix(in srgb,var(--cyan) 30%,var(--panel))!important;color:var(--text)!important}
+
+/* Beat maker ruler: first row of the grid, sticky at the top, cells align with the steps. */
+.beat-ruler{display:flex;gap:4px;align-items:stretch;width:max-content;min-width:100%;height:22px;margin-bottom:5px;position:sticky;top:-7px;z-index:5;background:var(--bg);box-shadow:0 -7px 0 var(--bg),0 1px 0 var(--line);cursor:pointer;user-select:none;touch-action:none}
+.beat-ruler>.beat-label{position:sticky;left:7px;z-index:3;display:flex;align-items:center;background:var(--bg);box-shadow:-7px 0 0 var(--bg),4px 0 0 var(--bg);font:600 9px var(--ui-font,inherit);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.beat-ruler>.beat-row-remove{position:sticky;left:103px;z-index:3;height:100%;min-height:0!important;background:var(--bg)!important;box-shadow:4px 0 0 var(--bg);border-color:transparent!important;pointer-events:none}
+.beat-ruler>.beat-ruler-cell{display:block;width:25px;min-width:32px;flex:1 0 25px;box-sizing:border-box;height:auto;min-height:0;background:none;border:0;border-left:1px solid color-mix(in srgb,var(--text) 14%,transparent);border-radius:0;padding:0 0 0 4px;font:9px/22px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);text-align:left;overflow:hidden}
+.beat-ruler>.beat-ruler-cell.beat-accent{border-left-color:color-mix(in srgb,var(--text) 40%,transparent);color:var(--text)}
+.beat-ruler>.beat-ruler-cell:hover{background:color-mix(in srgb,var(--text) 7%,transparent)}
+.beat-ruler>.beat-ruler-cell.cursor{border-left:2px solid var(--pink);color:var(--pink);font-weight:700;background:linear-gradient(to bottom,color-mix(in srgb,var(--pink) 16%,transparent),transparent)}
+.beat-maker.beat-zoomed .beat-ruler>.beat-ruler-cell{flex:0 0 var(--beat-step-w);width:var(--beat-step-w);min-width:0}
+.beat-maker.scrubbing,.beat-maker.scrubbing .beat-ruler{cursor:ew-resize}
+
+/* Piano roll ruler: a strip above the scrolling grid. */
+#dawPianoRuler{position:relative;height:22px;flex:none;overflow:hidden;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;user-select:none;touch-action:none}
+#dawPianoRuler[hidden]{display:none}
+#dawPianoRuler.scrubbing{cursor:ew-resize}
+.piano-ruler-track{position:absolute;top:0;bottom:0;left:0;will-change:transform}
+.piano-ruler-corner{position:absolute;left:0;top:0;bottom:0;width:56px;z-index:2;background:var(--panel);border-right:1px solid var(--line);font:600 9px/22px var(--ui-font,inherit);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:center;pointer-events:none}
+.ruler-tick{position:absolute;top:0;bottom:0;padding-left:4px;border-left:1px solid color-mix(in srgb,var(--text) 16%,transparent);font:9px/22px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);white-space:nowrap;pointer-events:none}
+.ruler-tick.bar{border-left-color:color-mix(in srgb,var(--cyan) 70%,transparent);color:var(--text);font-weight:600}
+.ruler-tick.looped{color:var(--cyan)}
+.ruler-loop{position:absolute;bottom:0;height:3px;background:var(--cyan);border-radius:2px 2px 0 0;pointer-events:none}
+.ruler-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--pink);z-index:1;pointer-events:none}
+.ruler-head::after{content:"";position:absolute;left:-4px;top:0;border:5px solid transparent;border-top:6px solid var(--pink);border-bottom:0}
+
+/* Row delete button and right-click row menu. */
+.beat-row>.beat-row-remove:hover:not(:disabled){color:var(--pink);border-color:var(--pink)}
+.daw-row-menu{position:fixed;z-index:1000;min-width:236px;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 36px #0006,0 2px 6px #0003}
+.daw-row-menu-title{padding:6px 10px 8px;margin-bottom:3px;border-bottom:1px solid var(--line);font:600 10px var(--ui-font,inherit);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.daw-row-menu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:0;padding:7px 10px;text-align:left;background:none;border:1px solid transparent;border-radius:7px;color:var(--text)}
+.daw-row-menu button span{font-size:13px;font-weight:600}
+.daw-row-menu button small{font-size:11px;color:var(--muted)}
+.daw-row-menu button:hover:not(:disabled),.daw-row-menu button:focus-visible{background:color-mix(in srgb,var(--text) 8%,transparent);border-color:transparent;color:var(--text);outline:none}
+.daw-row-menu button.danger span{color:var(--pink)}
+
+/* Confirmation dialog. */
+.daw-confirm{width:min(440px,calc(100vw - 24px))}
+dialog.daw-confirm>button[data-close]{position:absolute!important;inset:16px 16px auto auto!important;float:none!important;margin:0}
+.daw-confirm h2{font-size:19px;margin:2px 52px 10px 0;line-height:1.3}
+.daw-confirm p{margin:0 0 22px}
+.daw-confirm-actions{display:flex;justify-content:flex-end;gap:8px}
+.daw-confirm-actions button{min-width:104px;padding:8px 16px}
+.daw-confirm-actions .daw-danger,.daw-confirm-actions .daw-danger:hover:not(:disabled){background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.daw-confirm-actions .daw-danger:hover:not(:disabled){filter:brightness(1.08)}
+
+/* Drop audio anywhere. */
+#dawDropOverlay{position:fixed;inset:0;z-index:999;display:flex;align-items:flex-end;justify-content:center;padding:28px;pointer-events:none;background:color-mix(in srgb,var(--cyan) 6%,transparent);box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--cyan) 70%,transparent)}
+#dawDropOverlay[hidden]{display:none}
+.daw-drop-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 24px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 32px #0005;text-align:center}
+.daw-drop-card svg{width:28px;height:28px;color:var(--cyan);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.daw-drop-card strong{font-size:14px}
+.daw-drop-card span{font-size:12px;color:var(--muted)}
+.track-lane.audio-drop{background:color-mix(in srgb,var(--cyan) 14%,transparent);box-shadow:inset 0 0 0 2px var(--cyan)}

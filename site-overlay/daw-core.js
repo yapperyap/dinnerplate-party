@@ -96,7 +96,7 @@
   }
   function events(p,from=0,to=end(p)){
     const out=[],solo=p.tracks.some(t=>t.solo);
-    for(const c of p.clips){const t=p.tracks.find(t=>t.id===c.trackId);if(!t||t.muted||solo&&!t.solo||c.type!=='midi')continue;for(const n of clipEvents(p,c,from,to))out.push({...n,trackId:t.id,clipId:c.id,pitch:clamp(n.pitch+t.transpose,0,127),gain:c.gain});}
+    for(const c of p.clips){const t=p.tracks.find(t=>t.id===c.trackId);if(!t||t.muted||solo&&!t.solo||c.type!=='midi')continue;for(const n of clipEvents(p,c,from,to))out.push({...n,trackId:t.id,clipId:c.id,pitch:t.type==='drums'?n.pitch:clamp(n.pitch+t.transpose,0,127),gain:c.gain});}
     return out.sort((a,b)=>a.start-b.start);
   }
   function midi(p) {
@@ -113,7 +113,7 @@
       for (const c of p.clips.filter((c2) => c2.trackId === t.id && c2.type === "midi")) for (const n of clipEvents(p,c)) {
         const start = n.start;
         if (start >= c.start + c.length) continue;
-        ev.push({ tick: Math.round(start * tpq), data: [144 | ch, clamp(n.pitch + t.transpose, 0, 127), Math.round(n.velocity)] }, { tick: Math.round(Math.min(c.start + c.length, start + n.duration) * tpq), data: [128 | ch, clamp(n.pitch + t.transpose, 0, 127), 0] });
+        ev.push({ tick: Math.round(start * tpq), data: [144 | ch, clamp(n.pitch + (t.type === "drums" ? 0 : t.transpose), 0, 127), Math.round(n.velocity)] }, { tick: Math.round(Math.min(c.start + c.length, start + n.duration) * tpq), data: [128 | ch, clamp(n.pitch + (t.type === "drums" ? 0 : t.transpose), 0, 127), 0] });
       }
       ev.sort((a, b) => a.tick - b.tick || (a.data[0] & 240) - (b.data[0] & 240));
       let last = 0, bytes = [];

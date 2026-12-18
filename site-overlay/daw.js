@@ -3,6 +3,8 @@
   const $ = (id) => document.getElementById(id), C = window.DAWCore, P = window.TimelinePlacement, E = window.DAWEngine, clone = (x) => structuredClone(x), assets = /* @__PURE__ */ new Map(), wavePeaks = /* @__PURE__ */ new WeakMap(), undo = [], redo = [], selection = /* @__PURE__ */ new Set(), noteSelection = /* @__PURE__ */ new Set();
   let project = C.blank(), trackId = project.tracks[1].id, clipId = project.clips[1].id, beat = 0, px = 36, view = "beat", octave = 4, library = null, context = null, graph = null, liveGraph = null, playing = false, startBeat = 0, startTime = 0, stopBeat = 0, pumpTimer, frame = 0, lastStep = -1, playToken = 0, busy = false, recorder = null, mic = null, monitor = null, recordChunks = [], recordAt = 0, recordTrack = null, recordPending = false, finishingRecording = false, recordTicket = 0, clipboard = null, noteClipboard = null, drag = null, commands = [], commandIndex = 0, revision = 0, restartTimer, midiAccess = null, presetFilter = "", lastMetronome = -1;
   let previewClipId = null, preparingClipId = null, songBeat = 0, transportScope = "song", pianoPx = 60;
+  let loopNext = null, pianoRuler = null, pianoRulerTrack = null, lastRulerStep = null, resumeAfterRuler = false, instSearch = null, keyboardKind = null;
+  const retiring = new Set();
   let trackHeightZoom=100, beatHeightZoom=100, pianoHeightZoom=100, verticalFrame=0;
   const pianoRowHeight=()=>Math.max(8,(mobile()?22:18)*pianoHeightZoom/100);
   const trackHeight=()=>Math.max(mobile()?88:70,(mobile()?100:88)*trackHeightZoom/100);
@@ -125,7 +127,7 @@
       if (rebuild || previewClipId) {
         clearTimeout(restartTimer);
         restartTimer = setTimeout(() => safe(restart)(), 100);
-      } else graph?.refresh?.();
+      } else { graph?.refresh?.(); loopNext?.refresh?.(); }
     } else disposeLive();
   }
   async function restart() {
@@ -194,6 +196,8 @@
         for (const b of $("dawBeatMaker").querySelectorAll("[data-step]")) b.classList.toggle("playing", +b.dataset.step === step);
       }
     }
+    const songLocalNow = selected ? actual - selected.start : -1;
+    syncRulerCursor(selected, active ? displayLocal : playing ? (selected && songLocalNow >= 0 && songLocalNow < selected.length ? (selected.repeat ? (selected.loopBar || 0) * project.meter + songLocalNow % project.meter : songLocalNow) : -1) : selected ? displayLocal : -1);
   }
 
   function waveform(c) {
@@ -412,7 +416,7 @@
       noteSelection.add(n.id);
     }
     const r = $("dawPianoGrid").getBoundingClientRect(), scale = r.width / parseFloat($("dawPianoGrid").style.width);
-    drag = { kind: "note", id: e.pointerId, x: e.clientX, y: e.clientY, scale, edge: !!e.target.closest(".note-edge"), noteId: n.id, delta: 0, pitchDelta: 0, moved: false, dup: e.ctrlKey || e.metaKey };
+    drag = { kind: "note", id: e.pointerId, x: e.clientX, y: e.clientY, scale, edge: e.target.closest(".note-edge") ? (e.target.closest(".note-edge-left") ? "left" : "right") : false, noteId: n.id, delta: 0, pitchDelta: 0, moved: false, dup: e.ctrlKey || e.metaKey };
     pasteAnchor = n.start;
     $("dawPianoRoll").setPointerCapture?.(e.pointerId);
   }
@@ -433,8 +437,15 @@
       d.proposal.forEach((v,i)=>{const g=d.ghosts[i];document.querySelector('[data-track-id="'+v.trackId+'"]')?.append(g);g.style.left=v.start*px+'px';g.style.width=v.length*px+'px';g.classList.remove('invalid')})}catch(e){d.proposal=null;d.ghosts.forEach(g=>g.classList.add('invalid'))}
     } else {
       d.delta = C.snap((e.clientX - d.x) / d.scale / pianoPx, gridStep(e));
-      d.pitchDelta = Math.round(-(e.clientY - d.y) / d.scale / pianoRowHeight());
-      for (const node of $("dawPianoGrid").querySelectorAll(".piano-note:not(.note-dup-ghost)")) if (noteSelection.has(node.dataset.noteId)) { let target = node; if (d.dup && !d.edge) { if (!node._dup) { node._dup = node.cloneNode(true); node._dup.classList.add("note-dup-ghost"); node.after(node._dup); } target = node._dup; } target.style.transform = d.edge ? "scaleX(" + Math.max(.001,noteDuration(clip().notes.find(n=>n.id===node.dataset.noteId),+node.dataset.duration+d.delta)/+node.dataset.duration) + ")" : "translate(" + d.delta * pianoPx + "px," + -d.pitchDelta * pianoRowHeight() + "px)"; }
+      d.pitchDelta = d.edge ? 0 : Math.round(-(e.clientY - d.y) / d.scale / pianoRowHeight());
+      const byId = new Map((clip()?.notes || []).map((n) => [n.id, n]));
+      for (const node of $("dawPianoGrid").querySelectorAll(".piano-note:not(.note-dup-ghost)")) if (noteSelection.has(node.dataset.noteId)) {
+        const n = byId.get(node.dataset.noteId);
+        if (!n) continue;
+        if (d.edge === "right") node.style.width = Math.max(5, Math.min(noteDuration(n, n.duration + d.delta), editorSpan(clip()) - n.start) * pianoPx) + "px";
+        else if (d.edge === "left") { const s = leftEdgeStart(n, d.delta); node.style.left = 56 + s * pianoPx + "px"; node.style.width = Math.max(5, (n.start + n.duration - s) * pianoPx) + "px"; }
+        else { let target = node; if (d.dup) { if (!node._dup) { node._dup = node.cloneNode(true); node._dup.classList.add("note-dup-ghost"); node.after(node._dup); } target = node._dup; } target.style.transform = "translate(" + d.delta * pianoPx + "px," + -d.pitchDelta * pianoRowHeight() + "px)"; }
+      }
     }
   }
   function dragEnd(e) {
@@ -451,7 +462,8 @@
         if(!d.proposal)throw Error('No free space for that drop.');for(const value of d.proposal)Object.assign(project.clips.find(c=>c.id===value.id),value);trackId=project.clips.find(c=>c.id===d.clipId).trackId;
       } else {
         const chosen = clip()?.notes.filter((n) => noteSelection.has(n.id)) || [];
-        if (d.edge) chosen.forEach((n) => n.duration = noteDuration(n,n.duration+d.delta));
+        if (d.edge === "right") chosen.forEach((n) => n.duration = noteDuration(n,n.duration+d.delta));
+        else if (d.edge === "left") chosen.forEach((n) => { const s = leftEdgeStart(n, d.delta), end = n.start + n.duration; n.start = s; n.duration = Math.max(.001, end - s); });
         else {
           const min = Math.min(...chosen.map((n) => n.start)), delta = Math.max(-min, d.delta);
           if (d.dup) {
@@ -493,6 +505,7 @@
     for (const b of document.querySelectorAll("[data-daw-view]")) b.setAttribute("aria-pressed", String(b.dataset.dawView === view));
     $("dawBeatMaker").hidden = view !== "beat";
     $("dawPianoRoll").hidden = view !== "piano";
+    renderPianoRuler(c);
     const bar = c?.repeat ? c.loopBar||0 : +$("dawBeatBar").value || 0;
     $("dawBeatBar").replaceChildren();
     for (let i = 0; i < Math.max(1, Math.ceil(editorSpan(c) / project.meter)); i++) {
@@ -513,11 +526,12 @@
     if (view === "beat") {
       const offset=(+$("dawBeatBar").value||0)*project.meter, stepSize=project.meter/(c.beatColumns||16), cells=new Map();
       for(const n of c.notes)if(n.start>=offset-1e-6 && n.start<offset+project.meter-1e-6){const key=n.pitch+":"+Math.floor((n.start-offset+1e-6)/stepSize);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(n);}
+      $("dawBeatMaker").append(beatRulerRow(c,t,offset,stepSize,c.beatColumns||16));
       for(const pitch of beatPitches(c,t).slice().reverse()) {
         const label=t?.type === "drums" ? drumRows.find(r=>r[0]===pitch)?.[1] || (pitch>=35&&pitch<=81 ? window.DAWPresets.drums[pitch-35].name : pitchName(pitch)) : pitchName(pitch);
-        const row=document.createElement("div");row.className="beat-row";row.dataset.pitch=pitch;
-        const key=document.createElement("button");key.className="beat-label";key.textContent=label;key.title="Preview "+label+" with "+t.name;key.onclick=safe(()=>previewKey(pitch));row.append(key);
-        const remove=document.createElement("button");remove.className="beat-row-remove";remove.textContent="×";remove.setAttribute("aria-label","Hide the "+label+" row");remove.disabled=c.notes.some(n=>n.pitch===pitch);remove.title=remove.disabled?"Remove this row's notes before hiding it":"Hide unused note row";remove.onclick=safe(()=>edit(()=>{c.beatRows=beatPitches(c,t).filter(p=>p!==pitch)}));row.append(remove);
+        const row=document.createElement("div");row.className="beat-row";row.dataset.pitch=pitch;row.oncontextmenu=e=>{if(e.defaultPrevented)return;e.preventDefault();openRowMenu(e.clientX,e.clientY,pitch)};
+        const key=document.createElement("button");key.className="beat-label";key.textContent=label;key.title="Preview "+label+" with "+t.name+" · press and drag across rows to play · right-click for row options";key.dataset.pitch=pitch;key.onclick=e=>{if(e.detail===0)safe(()=>previewKey(pitch))()};key.oncontextmenu=e=>{e.preventDefault();openRowMenu(e.clientX,e.clientY,pitch)};row.append(key);
+        const remove=document.createElement("button");remove.className="beat-row-remove";remove.textContent="×";remove.setAttribute("aria-label","Delete the "+label+" row");remove.title="Delete row";remove.onclick=safe(()=>deleteRow(pitch));remove.oncontextmenu=e=>{e.preventDefault();openRowMenu(e.clientX,e.clientY,pitch)};row.append(remove);
         for(let step=0;step<(c.beatColumns||16);step++) {
           const at=offset+step*stepSize;
           const cellNotes=cells.get(pitch+":"+step)||[], n=cellNotes[0], b=document.createElement("button");
@@ -535,7 +549,7 @@
             });
             if(adding)await previewKey(pitch,+$("dawNoteVelocity").value||100,stepSize*.8);
           });
-          b.oncontextmenu=safe(e=>{e.preventDefault();const ids=new Set(cellNotes.map(n=>n.id));if(ids.size)edit(()=>{c.notes=c.notes.filter(n=>!ids.has(n.id))});});row.append(b);
+          b.oncontextmenu=e=>{e.preventDefault();const ids=new Set(cellNotes.map(n=>n.id));if(ids.size)safe(()=>edit(()=>{c.notes=c.notes.filter(n=>!ids.has(n.id))}))();else openRowMenu(e.clientX,e.clientY,pitch);};row.append(b);
         }
         $("dawBeatMaker").append(row);
       }
@@ -552,7 +566,10 @@
         const key = document.createElement("button");
         key.className = "piano-label" + ([1, 3, 6, 8, 10].includes(pitch % 12) ? " black" : "");
         key.textContent = t?.type === "drums" && pitch >= 35 && pitch <= 81 ? window.DAWPresets.drums[pitch - 35].name.slice(0, 8) : ["C", "C\u266F", "D", "D\u266F", "E", "F", "F\u266F", "G", "G\u266F", "A", "A\u266F", "B"][pitch % 12] + (Math.floor(pitch / 12) - 1);
-        key.onclick = safe(() => previewKey(pitch));
+        key.dataset.pitch = pitch;
+        key.title = "Press and drag across keys to play · right-click for row options";
+        key.onclick = (e) => { if (e.detail === 0) safe(() => previewKey(pitch))(); };
+        key.oncontextmenu = (e) => { e.preventDefault(); openRowMenu(e.clientX, e.clientY, pitch); };
         host.append(key);
       }
       for (const n of c.notes) {
@@ -568,7 +585,11 @@
         b.setAttribute("aria-label", "MIDI " + n.pitch + " at " + n.start + " beats");
         const edge = document.createElement("span");
         edge.className = "note-edge";
-        b.append(edge);
+        edge.title = "Drag to change the end";
+        const startEdge = document.createElement("span");
+        startEdge.className = "note-edge note-edge-left";
+        startEdge.title = "Drag to change the start";
+        b.append(startEdge, edge);
         b.addEventListener("pointerdown", (e) => beginNoteDrag(e, n));
         b.oncontextmenu = safe((e) => {
           e.preventDefault();
@@ -682,7 +703,7 @@
       $("dawNoteLength").value = n.duration;
     }
     for(const key of ["gate","threshold","attack","hold","release","suppression","noiseFloor"]){const input=$("dawCleanup_"+key);if(input){const v=AudioCleanup.settings(t?.cleanup)[key];if(input.type==="checkbox")input.checked=v;else input.value=v}}
-    syncInstrumentSelect(t);syncPitchReadout(t);syncWaveButton(t);
+    syncInstrumentSelect(t);syncPitchReadout(t);syncWaveButton(t);syncKeyboardKind();
     renderAutomation();
   }
   function renderAutomation() {
@@ -825,7 +846,7 @@
       captured.set(key, { clipId, start: currentBeat(), pitch, velocity });
     }
     held.nodes = await previewKey(pitch, velocity, 5);
-    if (!keysHeld.has(key)) {
+    if (keysHeld.get(key) !== held) {
       (playing ? graph : liveGraph)?.noteOff?.(held.trackId, held.pitch);
       for (const n of held.nodes) try {
         n.stop?.();
@@ -844,12 +865,8 @@
       b.textContent = ["C", "C\u266F", "D", "D\u266F", "E", "F", "F\u266F", "G", "G\u266F", "A", "A\u266F", "B"][p % 12];
       b.setAttribute("aria-label", "Play " + b.textContent + octave);
       b.setAttribute("aria-pressed", "false");
-      b.onpointerdown = safe((e) => {
-        e.preventDefault();
-        b.setPointerCapture?.(e.pointerId);
-        startKey("touch:" + e.pointerId, p);
-      });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, (e) => stopKey("touch:" + e.pointerId));
+      if (track()?.type === "drums" && p >= 35 && p <= 81) b.title = window.DAWPresets.drums[p - 35].name;
+      b.onclick = (e) => { if (e.detail === 0) safe(() => previewKey(p))(); };
       host.append(b);
     }
   }
@@ -886,6 +903,10 @@
     for (const key of [...keysHeld.keys()]) stopKey(key);
     graph?.dispose();
     graph = null;
+    loopNext?.dispose();
+    loopNext = null;
+    for (const g of retiring) g.dispose();
+    retiring.clear();
     disposeLive();
     $("dawPlay").textContent = "Play";
     $("dawPatternPlay").textContent = "Play clip";
@@ -907,8 +928,10 @@
     await audio.resume();
     if (token !== playToken) return;
     disposeLive();
-    let from = selected ? selected.start + Math.min(clipCursors.get(selected.id)||0,previewLength(selected)) : beat;
-    let to = selected ? selected.start + previewLength(selected) : recorder ? 4096 : project.loop ? project.loopEnd : C.end(project);
+    const loopBarPreview = selected?.type === "midi" && !!selected.repeat, loopSpan = selected ? Math.min(project.meter, previewLength(selected)) : 0;
+    let from = selected ? selected.start + (loopBarPreview ? (clipCursors.get(selected.id)||0) % loopSpan : Math.min(clipCursors.get(selected.id)||0,previewLength(selected))) : beat;
+    let to = selected ? selected.start + (loopBarPreview ? loopSpan : previewLength(selected)) : recorder ? 4096 : project.loop ? project.loopEnd : C.end(project);
+    const loopRange = loopBarPreview ? [selected.start, to] : !selected && !recorder && project.loop ? [project.loopStart, project.loopEnd] : null;
     if (selected && resumeAt !== null && resumeAt >= from && resumeAt < to) from = resumeAt;
     if (!selected && !recorder && project.loop && (from < project.loopStart || from >= to)) from = project.loopStart;
     if (from >= to) from = selected ? selected.start : 0;
@@ -929,23 +952,63 @@
     $("dawPlay").textContent = selected ? (mobile()?"Play":"Pause clip") : "Pause";
     $("dawPatternPlay").textContent = selected ? "Pause clip" : "Play clip";
     $("dawPatternPlay").setAttribute("aria-pressed", String(!!selected));
+    const sec = 60 / project.tempo, buildOptions = { economy: $("dawQuality").value === "economy" };
+    let next = null, nextBuilding = false, nextMetronome = -1;
+    /* Build the next loop pass ahead of time, scheduled to start exactly where this pass ends. */
+    const prepareNext = () => {
+      if (!loopRange || next || nextBuilding || loopRange[1] - loopRange[0] <= 1e-6) return;
+      nextBuilding = true;
+      const at = startTime + (stopBeat - startBeat) * sec;
+      E.graph(audio, source, assets, loopRange[0], loopRange[1], audio.destination, at, buildOptions).then((g) => {
+        if (token !== playToken || !playing) { g.dispose(); return; }
+        next = loopNext = g;
+        nextMetronome = Math.ceil(loopRange[0] - 1e-9) - 1;
+      }).catch(() => {}).finally(() => { nextBuilding = false; });
+    };
     const pump = () => {
-      if (!playing) return;
-      const now = currentBeat(), until = Math.min(stopBeat, now + 0.18 * project.tempo / 60);
+      if (!playing || token !== playToken) return;
+      const now = currentBeat(), ahead = 0.18 * project.tempo / 60, until = Math.min(stopBeat, now + ahead);
       graph?.pump(until);
-      if (!selected && $("dawMetro").checked) for (let b = Math.max(Math.ceil(now), lastMetronome + 1); b <= until; b++) {
-        clickSound(startTime + (b - startBeat) * 60 / project.tempo, b % project.meter === 0);
+      if (!selected && $("dawMetro").checked) for (let b = Math.max(Math.ceil(now), lastMetronome + 1); b <= until && !(loopRange && b >= stopBeat - 1e-9); b++) {
+        clickSound(startTime + (b - startBeat) * sec, b % project.meter === 0);
         lastMetronome = b;
+      }
+      if (loopRange) {
+        if ((stopBeat - now) * sec < 1.5) prepareNext();
+        if (next && now + ahead >= stopBeat) {
+          const boundary = startTime + (stopBeat - startBeat) * sec, nextUntil = Math.min(loopRange[1], loopRange[0] + (now + ahead - stopBeat));
+          next.pump(nextUntil);
+          if (!selected && $("dawMetro").checked) for (let b = Math.max(Math.ceil(loopRange[0] - 1e-9), nextMetronome + 1); b <= nextUntil && b < loopRange[1] - 1e-9; b++) {
+            clickSound(boundary + (b - loopRange[0]) * sec, b % project.meter === 0);
+            nextMetronome = b;
+          }
+        }
       }
       if (now >= stopBeat) {
         if (recorder) {
           stopRecording();
           return;
         }
+        if (next) {
+          /* Seamless loop: the next pass is already playing from the boundary, so just hand over. */
+          const old = graph;
+          startTime += (stopBeat - startBeat) * sec;
+          startBeat = loopRange[0];
+          stopBeat = loopRange[1];
+          graph = next;
+          next = loopNext = null;
+          lastMetronome = nextMetronome;
+          lastStep = -1;
+          retiring.add(old);
+          setTimeout(() => { if (retiring.delete(old)) old.dispose(); }, 4000);
+          pump();
+          return;
+        }
         pause();
         if (selected) clipCursors.set(selected.id,0);
         if (!selected) beat = project.loop ? project.loopStart : 0;
         if (!selected && project.loop) play();
+        else if (loopRange && selected) play(selected.id).catch((e) => status(e.message, true));
         else durationLabel();
       }
     };
@@ -966,7 +1029,7 @@
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
-    status(selected ? "Previewing “" + selected.name + "” · song silent" : "Playing song");
+    status(selected ? "Previewing “" + selected.name + "”" + (loopBarPreview ? " · looping bar " + ((selected.loopBar || 0) + 1) : "") + " · song silent" : loopRange ? "Playing song · looping" : "Playing song");
   }
   function playSelectedClip() {
     const selected = clip();
@@ -1427,7 +1490,7 @@
   });
   const phoneControls=[
     ["dawMobileSessionFields",["dawRecordAlong","dawMidiRecord","dawMasterSlider","dawTempo","dawMeter","dawVibe","dawLoop","dawMetro","dawSessionSettings"]],
-    ["dawMobileArrangeFields",["dawBoxSelect","dawCopy","dawCut","dawPaste","dawDuplicate","dawDelete","dawSnap","dawGrid","dawTrackZoom","dawZoom","dawZoomOut","dawZoomIn","dawZoomFit"]],
+    ["dawMobileArrangeFields",["dawBoxSelect","dawSplit","dawCopy","dawCut","dawPaste","dawDuplicate","dawDelete","dawSnap","dawGrid","dawTrackZoom","dawZoom","dawZoomOut","dawZoomIn","dawZoomFit"]],
     ["dawMobilePatternFields",["dawBeatRows","dawLoopBarHint","dawBeatColumns","dawBeatZoom","dawBeatWidth","dawNoteBox","dawNoteDuplicate","dawNoteDelete","dawBarDuplicate","dawBarFill","dawPianoHeight","dawPatternSeek","dawPianoZoom","dawPatternLength","dawQuantize","dawHumanize","dawTransposeDown","dawTransposeUp","dawSelectNotes","dawClearNotes","dawKeyVelocity","dawInspectorButton"]]
   ].map(([target,ids])=>[$(target),ids.map(id=>{
     const control=$(id),node=control.closest("label")||control,home=document.createComment(id);
@@ -1448,7 +1511,7 @@
     if(phone)showMobileScreen(mobileScreen,false);
     else setPanel();
   }
-  for(const id of ["dawCopy","dawCut","dawPaste","dawDuplicate","dawDelete","dawBoxSelect","dawSessionSettings","dawInspectorButton"]){
+  for(const id of ["dawSplit","dawCopy","dawCut","dawPaste","dawDuplicate","dawDelete","dawBoxSelect","dawSessionSettings","dawInspectorButton"]){
     $(id).addEventListener("click",()=>{if(mobile())$(id).closest(".daw-mobile-sheet")?.close()},{capture:true});
   }
   syncPhoneControls();
@@ -1595,10 +1658,24 @@
     });
   });
   for (const [id, delta] of [["dawTransposeDown", -12], ["dawTransposeUp", 12]]) on(id, () => {
-    if (clip()?.type !== "midi") return;
+    const c = clip(), t = track();
+    if (c?.type !== "midi") return;
+    if (t?.type === "drums") {
+      if (shiftTrackPitch(delta)) status("Drum notes choose drum sounds, so the octave buttons tune the whole kit · " + $("dawPitchReadout").textContent + ".");
+      return;
+    }
+    const chosen = c.notes.filter((n) => !noteSelection.size || noteSelection.has(n.id));
+    if (!chosen.length) { status("Add or select notes first."); return; }
+    if (chosen.some((n) => n.pitch + delta < 0 || n.pitch + delta > 127)) throw Error("Some notes would pass the " + (delta < 0 ? "lowest note (C-1)" : "highest note (G9)") + ", so nothing moved. Select fewer notes or move them the other way.");
+    const moving = new Set(chosen.map((n) => n.id));
+    let replaced = 0;
     edit(() => {
-      for (const n of clip().notes.filter((n2) => !noteSelection.size || noteSelection.has(n2.id))) n.pitch = C.clamp(n.pitch + delta, 0, 127);
+      for (const n of chosen) n.pitch += delta;
+      const before = c.notes.length;
+      c.notes = c.notes.filter((o) => moving.has(o.id) || !chosen.some((n) => n.pitch === o.pitch && Math.abs(n.start - o.start) < 1e-6));
+      replaced = before - c.notes.length;
     });
+    status("Moved " + chosen.length + " note" + (chosen.length === 1 ? "" : "s") + " " + (delta < 0 ? "down" : "up") + " an octave" + (replaced ? " · replaced " + replaced + " identical note" + (replaced === 1 ? "" : "s") + " already there" : "") + ".");
   });
   for (const [id, key, convert] of [["dawTrackName", "name", (v) => v.trim().slice(0, 150) || "Track"], ["dawGain", "gain", (v) => C.clamp((+v || 0) / 100, 0, MAXG)], ["dawPan", "pan", (v) => C.clamp(+v / 100, -1, 1)], ["dawTranspose", "transpose", (v) => Math.round(C.clamp(+v, -48, 48))], ["dawAttack", "attack", (v) => C.clamp(+v, 0, 5)], ["dawRelease", "release", (v) => C.clamp(+v, 0.1, 4)], ["dawSamplerRoot", "root", (v) => Math.round(C.clamp(+v, 0, 127))]]) $(id).onchange = safe(() => {
     if (!track()) return;
@@ -1683,14 +1760,8 @@
       track().automation[$("dawAutomationParam").value] = [];
     }, true);
   });
-  on("dawOctaveDown", () => {
-    octave = Math.max(0, octave - 1);
-    renderKeyboard();
-  });
-  on("dawOctaveUp", () => {
-    octave = Math.min(8, octave + 1);
-    renderKeyboard();
-  });
+  on("dawOctaveDown", () => setOctave(octave - 1));
+  on("dawOctaveUp", () => setOctave(octave + 1));
   on("dawDemo", () => $("dawProjectFile").click());
   void (() => {
     edit(() => {
@@ -1894,7 +1965,7 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     setEditorMode("beat");
   }], ["Piano roll", () => {
     setEditorMode("piano");
-  }], ["Import project", () => $("dawProjectFile").click()], ["Add pattern", () => addPattern()], ["Quantize notes", () => $("dawQuantize").click()], ["Copy", () => copy()], ["Cut", () => copy(true)], ["Paste", paste], ["Delete selection", removeSelection], ["Undo", () => history()], ["Redo", () => history(true)], ["Show projects", () => panel("projects")], ["Track properties", () => panel("inspector")], ["Local plugins", () => $("dawPlugins").click()], ["Audio setup", () => $("dawSessionSettings").click()], ["MIDI input", () => $("dawMidiConnect").click()], ["Settings", () => window.KitSettings.open()], ["Download Local Version (HTML)", () => window.KitLocalDownload.download()], ["Guide", () => $("dawHelp").click()]];
+  }], ["Import project", () => $("dawProjectFile").click()], ["Add pattern", () => addPattern()], ["Quantize notes", () => $("dawQuantize").click()], ["Split clip at playhead", () => splitClips()], ["Copy", () => copy()], ["Cut", () => copy(true)], ["Paste", paste], ["Delete selection", removeSelection], ["Undo", () => history()], ["Redo", () => history(true)], ["Show projects", () => panel("projects")], ["Track properties", () => panel("inspector")], ["Local plugins", () => $("dawPlugins").click()], ["Audio setup", () => $("dawSessionSettings").click()], ["MIDI input", () => $("dawMidiConnect").click()], ["Settings", () => window.KitSettings.open()], ["Download Local Version (HTML)", () => window.KitLocalDownload.download()], ["Guide", () => $("dawHelp").click()]];
   function drawCommands() {
     const q = $("dawCommandSearch").value.toLowerCase(), list = (window.KitCommandCatalog?.pairs(commands)||commands).filter(([name]) => name.toLowerCase().includes(q));
     commandIndex = C.clamp(commandIndex, 0, Math.max(0, list.length - 1));
@@ -1945,21 +2016,25 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
       return;
     }
     if(key==="escape"&&mobile()&&document.body.dataset.panel&&!document.querySelector("dialog[open]")){setPanel("",true);return}
+    if (key === " " && !mod && !e.altKey && !document.querySelector("dialog[open]") && !busy && spaceSafeControl(e.target)) {
+      e.preventDefault();
+      if (!e.repeat) safe(() => e.shiftKey ? playSelectedClip() : transportPlay())();
+      return;
+    }
     if (e.target.closest?.("input,textarea,select,[contenteditable=true]") || document.querySelector("dialog[open]") || busy) return;
     if (e.repeat) return;
+    if (!mod && !e.altKey && !e.shiftKey && key === "s" && splitTargets(true).length) {
+      e.preventDefault();
+      safe(() => splitClips(true))();
+      return;
+    }
     const actions = mod ? { s: backup, z: () => history(e.shiftKey), c: () => copy(), x: () => copy(true), v: paste, d: duplicateSelection, a: () => {
       if (noteMode()) selectAllNotes();
       else {
         project.clips.forEach((c) => selection.add(c.id));
         renderTracks();
       }
-    } } : { " ": () => e.shiftKey ? playSelectedClip() : transportPlay(), delete: removeSelection, backspace: removeSelection, escape: () => { if (noteSelection.size) { noteSelection.clear(); refreshNoteUI(); } }, arrowleft: () => nudgeNotes(-1, 0), arrowright: () => nudgeNotes(1, 0), arrowup: () => nudgeNotes(0, 1), arrowdown: () => nudgeNotes(0, -1), z: () => {
-      octave = Math.max(0, octave - 1);
-      renderKeyboard();
-    }, x: () => {
-      octave = Math.min(8, octave + 1);
-      renderKeyboard();
-    } };
+    } } : { " ": () => e.shiftKey ? playSelectedClip() : transportPlay(), delete: removeSelection, backspace: removeSelection, escape: () => { if (noteSelection.size) { noteSelection.clear(); refreshNoteUI(); } }, arrowleft: () => nudgeNotes(-1, 0), arrowright: () => nudgeNotes(1, 0), arrowup: () => nudgeNotes(0, 1), arrowdown: () => nudgeNotes(0, -1), z: () => setOctave(octave - 1), x: () => setOctave(octave + 1) };
     if (actions[key] && !(noteArrowKeys.has(key) && !(noteMode() && noteSelection.size)) && !(key === "escape" && !noteSelection.size)) {
       e.preventDefault();
       safe(actions[key])();
@@ -1970,7 +2045,10 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
       safe(() => startKey("key:" + key, (octave + 1) * 12 + computerKeys[key]))();
     }
   });
-  document.addEventListener("keyup", (e) => stopKey("key:" + e.key.toLowerCase()));
+  document.addEventListener("keyup", (e) => {
+    if (e.key === " " && !document.querySelector("dialog[open]") && spaceSafeControl(e.target)) e.preventDefault();
+    stopKey("key:" + e.key.toLowerCase());
+  });
   window.addEventListener("blur", () => {
     for (const key of [...keysHeld.keys()]) stopKey(key);
   });
@@ -2358,24 +2436,38 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
   /* ---------- Instrument dropdown in Track properties ---------- */
   const familyNames = ["Piano", "Chromatic percussion", "Organ", "Guitar", "Bass", "Strings", "Ensemble", "Brass", "Reed", "Pipe", "Synth lead", "Synth pad", "Synth effects", "Ethnic", "Percussive", "Sound effects"];
   function buildInstrumentSelect() {
-    const sel = $("dawInstrumentSelect");
+    const sel = $("dawInstrumentSelect"), words = (instSearch?.value || "").toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const hit = (...text) => words.every((w) => text.join(" ").toLowerCase().includes(w));
     sel.replaceChildren();
-    const group = (label) => { const g = document.createElement("optgroup"); g.label = label; sel.append(g); return g; };
-    const drums = group("Drum kits");
-    for (const [id, name] of kits) drums.append(new Option(name, "kit:" + id));
-    const groups = new Map();
+    let count = 0;
+    const groups = new Map(), add = (label, option) => {
+      if (!groups.has(label)) { const g = document.createElement("optgroup"); g.label = label; sel.append(g); groups.set(label, g); }
+      groups.get(label).append(option);
+      count++;
+    };
+    for (const [id, name] of kits) if (hit(name, "drum kit drums percussion beat")) add("Drum kits", new Option(name, "kit:" + id));
     window.DAWPresets.instruments.forEach((preset, program) => {
       const key = preset.family === "deep" || program > 127 ? "Deep bass · CC0" : familyNames[Math.floor(program / 8)];
-      if (!groups.has(key)) groups.set(key, group(key));
-      groups.get(key).append(new Option(String(program + 1).padStart(3, "0") + " " + preset.name, "inst:" + program));
+      const label = String(program + 1).padStart(3, "0") + " " + preset.name;
+      if (hit(label, key)) add(key, new Option(label, "inst:" + program));
     });
-    const extra = group("Other");
+    if (words.length) {
+      const o = new Option(count ? count + (count === 1 ? " match" : " matches") + " · pick one" : "No instruments match", "");
+      o.disabled = true;
+      sel.prepend(o);
+    }
+    const extra = document.createElement("optgroup");
+    extra.label = "Other";
     for (const [value, text] of [["sampler", "Sample instrument"], ["audio", "Audio / recording"]]) { const o = new Option(text, value); o.disabled = true; extra.append(o); }
+    sel.append(extra);
+    instSearch?.classList.toggle("no-match", !!words.length && !count);
   }
   function syncInstrumentSelect(t) {
     const sel = $("dawInstrumentSelect");
     sel.disabled = !t || t.type === "audio" || t.type === "sampler";
     sel.value = !t ? "" : t.type === "drums" ? "kit:" + t.kit : t.type === "instrument" ? "inst:" + t.program : t.type;
+    if (sel.selectedIndex < 0 && sel.querySelector('option[value=""]')) sel.value = "";
+    if (instSearch) instSearch.disabled = sel.disabled;
     $("dawInstrumentSelect").title = sel.disabled && t ? (t.type === "audio" ? "Audio tracks play recordings. Add an instrument from the library for notes." : "Sample tracks play your imported sound.") : "Choose the sound for this track";
   }
   $("dawInstrumentSelect").onchange = safe(async () => {
@@ -2394,16 +2486,21 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     const oct = Math.trunc(n / 12), rest = n % 12;
     $("dawPitchReadout").textContent = n === 0 ? "Original pitch" : (n > 0 ? "+" : "−") + Math.abs(n) + " semitone" + (Math.abs(n) === 1 ? "" : "s") + (Math.abs(n) >= 12 ? " · " + Math.abs(oct) + " octave" + (Math.abs(oct) === 1 ? "" : "s") + (rest ? " " + (n > 0 ? "+" : "−") + Math.abs(rest) : "") : "");
     $("dawPitchReset").disabled = !n || !t;
-    $("dawPitchBake").disabled = !n || !t;
+    $("dawPitchBake").disabled = !n || !t || t.type === "drums";
     for (const id of ["dawPitchDown", "dawPitchUp", "dawPitchDownOct", "dawPitchUpOct"]) $(id).disabled = !t;
   }
   function shiftTrackPitch(delta) {
     const t = track();
-    if (!t) return;
+    if (!t) return false;
     const next = Math.round(C.clamp((t.transpose || 0) + delta, -48, 48));
-    if (next === (t.transpose || 0)) { status("Pitch is already at the limit of ±48 semitones.", true); return; }
+    if (next === (t.transpose || 0)) { status("Pitch is already at the limit of ±48 semitones.", true); return false; }
+    if (t.type !== "drums") {
+      const pitches = project.clips.filter((c) => c.trackId === t.id && c.type === "midi").flatMap((c) => c.notes.map((n) => n.pitch)), outside = (v) => pitches.filter((p) => p + v < 0 || p + v > 127).length;
+      if (outside(next) > outside(t.transpose || 0)) { status("Some notes on " + t.name + " would pass the " + (delta < 0 ? "lowest" : "highest") + " playable note and merge together, so the pitch stays at " + (t.transpose || 0) + ".", true); return false; }
+    }
     edit(() => { t.transpose = next; }, true);
     previewKey(t.type === "drums" ? 36 : 60, 90, 0.35);
+    return true;
   }
   on("dawPitchDown", () => shiftTrackPitch(-1));
   on("dawPitchUp", () => shiftTrackPitch(1));
@@ -2560,6 +2657,9 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     $("dawNoteDelete").disabled = !n;
     for (const id of ["dawBarDuplicate", "dawBarFill"]) $(id).disabled = !midi || !!c.repeat;
     $("dawNoteCount").textContent = n ? n + " selected" : "";
+    const drumKit = track()?.type === "drums";
+    $("dawTransposeDown").title = drumKit ? "Tune the whole drum kit down an octave (drum notes choose sounds)" : "Move the selected notes, or all notes, down an octave";
+    $("dawTransposeUp").title = drumKit ? "Tune the whole drum kit up an octave (drum notes choose sounds)" : "Move the selected notes, or all notes, up an octave";
   }
   function syncWaveButton(t) {
     const b = $("dawEditWaveform");
@@ -2633,7 +2733,7 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     const toContent = (e) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left + host.scrollLeft, y: e.clientY - r.top + host.scrollTop }; };
     host.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || busy || recorder || clip()?.type !== "midi") return;
-      if (e.target.closest(".beat-label,.beat-row-remove,.piano-label,.note-edge")) return;
+      if (e.target.closest(".beat-label,.beat-row-remove,.piano-label,.note-edge,[data-ruler-hit]")) return;
       if (e.pointerType === "touch" && !noteBoxMode) return;
       const onNote = !!e.target.closest(kind === "beat" ? ".beat-step.on.selected" : ".piano-note");
       const onCell = kind === "beat" && !!e.target.closest(".beat-step");
@@ -2893,6 +2993,532 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     $("dawMaster").dispatchEvent(new Event("change", { bubbles: true }));
   });
   $("dawMasterOutput").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); e.stopPropagation(); });
+
+
+  /* ======================================================================
+     December additions: split, audio drop import, instrument search,
+     note-range rows, glide-to-play keys, clip rulers, row menu, confirm.
+     ====================================================================== */
+
+  /* Space plays the song or clip even while a checkbox, button, slider or select has focus. Text fields keep their space. */
+  function spaceSafeControl(el) {
+    if (!el || el === document.body || !el.closest) return false;
+    if (el.closest("dialog,textarea,[contenteditable=true],#dawRowMenu")) return false;
+    const input = el.closest("input");
+    if (input) return /^(checkbox|radio|range|button|submit|reset|color|file|number)$/i.test(input.type);
+    return !!el.closest("button,select,summary,[role=button],a[href]");
+  }
+
+  /* ---------- Split at the playhead ---------- */
+  function playheadBeat() {
+    const c = clip();
+    if (playing) return currentBeat();
+    if (transportScope === "clip" && c && (clipCursors.get(c.id) || 0) > 0) return c.start + clipCursors.get(c.id);
+    return beat;
+  }
+  function splitTargets(audioOnly = false) {
+    const at = playheadBeat(), inside = (c) => at > c.start + 1e-6 && at < c.start + c.length - 1e-6 && (!audioOnly || c.type === "audio");
+    let list = project.clips.filter((c) => selection.has(c.id) && inside(c));
+    if (!list.length) list = project.clips.filter((c) => c.trackId === trackId && inside(c));
+    return list;
+  }
+  function splitClips(audioOnly = false) {
+    const at = playheadBeat(), list = splitTargets(audioOnly);
+    if (!list.length) throw Error("Put the playhead inside " + (audioOnly ? "an audio clip" : "a clip") + " to split it. Select the clip, or use a clip on the current track.");
+    if (list.some((c) => c.type === "midi" && c.repeat)) throw Error("Turn Loop off before splitting a looping pattern.");
+    const ids = new Set(list.map((c) => c.id)), made = [];
+    edit(() => {
+      selection.clear();
+      for (const c of project.clips.filter((x) => ids.has(x.id))) {
+        const cut = at - c.start, right = { ...clone(c), id: C.id(), start: at, length: c.length - cut };
+        if (c.type === "audio") {
+          right.offset = c.offset + cut * 60 / project.tempo;
+          right.fadeIn = 0;
+          c.fadeOut = 0;
+        } else {
+          right.notes = c.notes.filter((n) => n.start >= cut - 1e-6).map((n) => ({ ...n, id: C.id(), start: Math.max(0, n.start - cut) }));
+          c.notes = c.notes.filter((n) => n.start < cut - 1e-6).map((n) => ({ ...n, duration: Math.min(n.duration, cut - n.start) }));
+          right.editorLength = Math.max(project.meter, Math.ceil(right.length / project.meter) * project.meter);
+          right.manualLength = true;
+          c.manualLength = true;
+          delete right.loopBar;
+        }
+        c.length = cut;
+        project.clips.push(right);
+        selection.add(c.id);
+        selection.add(right.id);
+        made.push(right);
+      }
+      const last = made.at(-1);
+      clipId = last.id;
+      trackId = last.trackId;
+      noteSelection.clear();
+      clipCursors.delete(last.id);
+    }, true);
+    status("Split " + made.length + " clip" + (made.length === 1 ? "" : "s") + " at " + barBeatLabel(at) + ". Undo joins them again.");
+  }
+  on("dawSplit", () => splitClips(false));
+
+  /* ---------- Drop audio files anywhere on the page ---------- */
+  (function audioDrop() {
+    const audioExt = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|aac|aif|aiff|weba|webm|caf)$/i;
+    const isAudio = (f) => /^audio\//.test(f.type) || audioExt.test(f.name);
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
+    const overlay = document.createElement("div");
+    overlay.id = "dawDropOverlay";
+    overlay.hidden = true;
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.innerHTML = '<div class="daw-drop-card"><svg class="dp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg><strong>Drop audio to import</strong><span>Over an audio track to place it there · anywhere else adds a new track</span></div>';
+    document.body.append(overlay);
+    let hideTimer = 0;
+    const lanes = () => document.querySelectorAll(".track-lane.audio-drop");
+    const hide = () => { overlay.hidden = true; lanes().forEach((l) => l.classList.remove("audio-drop")); };
+    const laneAt = (e) => {
+      const lane = e.target?.closest?.(".track-lane");
+      return { lane, t: project.tracks.find((x) => x.id === lane?.dataset.trackId) };
+    };
+    window.addEventListener("dragover", (e) => {
+      if (!hasFiles(e) || draggingPreset) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      overlay.hidden = false;
+      const { lane, t } = laneAt(e);
+      lanes().forEach((l) => { if (l !== lane) l.classList.remove("audio-drop"); });
+      if (lane && t?.type === "audio") lane.classList.add("audio-drop");
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(hide, 300);
+    });
+    window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 60); } });
+    window.addEventListener("drop", (e) => {
+      clearTimeout(hideTimer);
+      const { lane, t } = laneAt(e);
+      hide();
+      if (!hasFiles(e)) return;
+      const all = Array.from(e.dataTransfer.files || []), files = all.filter(isAudio);
+      e.preventDefault();
+      if (!files.length) {
+        if (all.length) status("Drop audio files here (WAV, MP3, OGG, FLAC, M4A, AIFF). Use Open for projects and Import MIDI for .mid files.", true);
+        return;
+      }
+      let at = beat, target = null, fresh = true;
+      if (lane) {
+        const r = lane.getBoundingClientRect();
+        at = Math.max(0, C.snap((e.clientX - r.left) / (r.width / parseFloat(lane.style.width)) / px, gridStep(e)));
+        if (t?.type === "audio" && files.length === 1) { target = t.id; fresh = false; }
+      }
+      safe(async () => {
+        await addAudioFiles(files, target, at, false, fresh);
+        if (files.length < all.length) status("Imported " + files.length + " audio file(s). Other file types were skipped.");
+      })();
+    });
+  })();
+
+  /* ---------- Search inside the Track properties instrument dropdown ---------- */
+  instSearch = document.createElement("input");
+  Object.assign(instSearch, { type: "search", id: "dawInstrumentSearch", placeholder: "Search instruments…", autocomplete: "off", spellcheck: false });
+  instSearch.setAttribute("aria-label", "Search the instrument list");
+  instSearch.setAttribute("aria-controls", "dawInstrumentSelect");
+  instSearch.title = "Type to filter the instrument list · Enter picks the first match · Esc clears";
+  $("dawInstrumentSelect").before(instSearch);
+  const instrumentChoices = () => [...$("dawInstrumentSelect").options].filter((o) => !o.disabled && /^(kit|inst):/.test(o.value));
+  function applyInstrumentSearch() {
+    buildInstrumentSelect();
+    syncInstrumentSelect(track());
+  }
+  instSearch.addEventListener("input", applyInstrumentSearch);
+  instSearch.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!instSearch.value) return;
+      e.preventDefault();
+      e.stopPropagation();
+      instSearch.value = "";
+      applyInstrumentSearch();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const first = instrumentChoices()[0], sel = $("dawInstrumentSelect");
+      if (!first || sel.disabled) { status(sel.disabled ? "This track type has no instrument to choose." : "No instrument matches that search.", true); return; }
+      sel.value = first.value;
+      sel.dispatchEvent(new Event("change"));
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      $("dawInstrumentSelect").focus();
+    }
+  });
+
+  /* ---------- Add a range of note rows to the beat maker ---------- */
+  const NOTE_INDEX = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+  function parsePitch(s) {
+    s = s.trim().toLowerCase().replace(/♯/g, "#").replace(/♭/g, "b");
+    if (/^\d{1,3}$/.test(s)) return +s <= 127 ? +s : NaN;
+    const m = /^([a-g])(#|b)?(-?\d{1,2})$/.exec(s);
+    if (!m) return NaN;
+    const p = (+m[3] + 1) * 12 + NOTE_INDEX[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+    return p >= 0 && p <= 127 ? p : NaN;
+  }
+  /* "C1" adds the whole C1 octave, "C1-G2" or "36-48" adds every note between, commas separate several. */
+  function parsePitchRanges(text) {
+    const out = new Set(), cleaned = text.replace(/[–—]/g, "-").replace(/\s+to\s+|\.\./gi, "~").replace(/(\d)\s*-\s*(?=[a-g\d])/gi, "$1~");
+    const tokens = cleaned.split(/[\s,;]+/).filter(Boolean);
+    if (!tokens.length) throw Error("Type a note or range, for example C1, C1-G2 or 36-48.");
+    for (const token of tokens) {
+      if (token.includes("~")) {
+        const [a, b] = token.split("~").map(parsePitch);
+        if (!Number.isFinite(a) || !Number.isFinite(b)) throw Error("“" + token.replace("~", "-") + "” is not a note range. Try C1-G2 or 36-48.");
+        for (let p = Math.min(a, b); p <= Math.max(a, b); p++) out.add(p);
+      } else {
+        const p = parsePitch(token);
+        if (!Number.isFinite(p)) throw Error("“" + token + "” is not a note. Use names like C1, F#2 or MIDI numbers 0-127.");
+        if (/^c-?\d+$/i.test(token)) for (let q = p; q < Math.min(128, p + 12); q++) out.add(q);
+        else out.add(p);
+      }
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+  function addBeatRange() {
+    const c = clip(), t = track();
+    if (c?.type !== "midi") throw Error("Select a note pattern first.");
+    const list = parsePitchRanges($("dawBeatRange").value), visible = new Set(beatPitches(c, t)), fresh = list.filter((p) => !visible.has(p));
+    if (!fresh.length) { status("Those rows are already showing."); return; }
+    edit(() => { c.beatRows = [...new Set([...beatPitches(c, t), ...fresh])].sort((a, b) => a - b); });
+    status("Added " + fresh.length + " row" + (fresh.length === 1 ? "" : "s") + " · " + pitchName(fresh[0]) + (fresh.length > 1 ? " to " + pitchName(fresh.at(-1)) : "") + ".");
+    $("dawBeatRange").value = "";
+  }
+  on("dawBeatAddRange", addBeatRange);
+  $("dawBeatRange").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); safe(addBeatRange)(); } });
+
+  /* ---------- Press and swipe across keys to play them ---------- */
+  let glideSeq = 0;
+  function glideKeys(host, selector, pitchOf, minHold = 0) {
+    let g = null;
+    host.addEventListener("pointerdown", (e) => {
+      const el = e.target.closest?.(selector);
+      if (!el || !host.contains(el) || e.button !== 0 || busy || el.disabled) return;
+      const touchScroll = e.pointerType === "touch" && minHold > 0;
+      if (!touchScroll) e.preventDefault();
+      if (g) { const old = g; g = null; old.el.classList.remove("key-gliding"); stopKey(old.key); }
+      g = { id: e.pointerId, el, key: "glide:" + (++glideSeq), started: performance.now(), follow: !touchScroll };
+      el.classList.add("key-gliding");
+      startKey(g.key, pitchOf(el)).catch((err) => status(err.message, true));
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!g || e.pointerId !== g.id || !g.follow) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(selector);
+      if (!el || el === g.el || !host.contains(el) || pitchOf(el) === pitchOf(g.el)) return;
+      g.el.classList.remove("key-gliding");
+      stopKey(g.key);
+      g.el = el;
+      g.key = "glide:" + (++glideSeq);
+      g.started = performance.now();
+      el.classList.add("key-gliding");
+      startKey(g.key, pitchOf(el)).catch((err) => status(err.message, true));
+    });
+    const end = (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const { el, key, started } = g;
+      g = null;
+      el.classList.remove("key-gliding");
+      setTimeout(() => stopKey(key), Math.max(0, minHold - (performance.now() - started)));
+    };
+    for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, end);
+  }
+  glideKeys($("dawKeyboard"), "[data-key-pitch]", (el) => +el.dataset.keyPitch);
+  glideKeys($("dawPianoGrid"), ".piano-label", (el) => +el.dataset.pitch, 180);
+  glideKeys($("dawBeatMaker"), ".beat-row>.beat-label", (el) => +el.dataset.pitch, 180);
+
+  /* ---------- Clip rulers: click or drag above the grid to move the clip playhead ---------- */
+  function setClipCursor(c, local) {
+    if (!c) return;
+    if (previewClipId === c.id || preparingClipId === c.id) { resumeAfterRuler = true; pause(); }
+    clipCursors.set(c.id, C.clamp(local, 0, Math.max(0, previewLength(c) - 1e-6)));
+    transportScope = "clip";
+    if (view === "beat" && !c.repeat) {
+      const barIndex = Math.floor(clipCursors.get(c.id) / project.meter);
+      if (+$("dawBeatBar").value !== barIndex && barIndex < $("dawBeatBar").options.length) { $("dawBeatBar").value = barIndex; renderPattern(); }
+    }
+    lastRulerStep = null;
+    durationLabel();
+  }
+  function rulerScrub(host, localAt) {
+    let id = null;
+    const move = (e) => {
+      if (e.pointerId !== id) return;
+      const c = clip(), at = localAt(e, c);
+      if (c && Number.isFinite(at)) setClipCursor(c, at);
+    };
+    const done = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      host.classList.remove("scrubbing");
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", done);
+      window.removeEventListener("pointercancel", done);
+      if (resumeAfterRuler) { resumeAfterRuler = false; safe(playSelectedClip)(); }
+    };
+    host.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || busy || recorder || clip()?.type !== "midi" || !e.target.closest("[data-ruler-hit]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      id = e.pointerId;
+      host.classList.add("scrubbing");
+      move(e);
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", done);
+      window.addEventListener("pointercancel", done);
+    });
+  }
+  /* Beat maker: the ruler is the first row of the grid, so its cells line up with the steps at every zoom. */
+  rulerScrub($("dawBeatMaker"), (e, c) => {
+    const ruler = $("dawBeatMaker").querySelector(".beat-ruler");
+    if (!ruler || !c) return NaN;
+    const cells = [...ruler.querySelectorAll("[data-ruler-step]")];
+    if (!cells.length) return NaN;
+    let step = cells.findIndex((cell) => e.clientX < cell.getBoundingClientRect().right);
+    if (step < 0) step = cells.length - 1;
+    const stepSize = project.meter / (c.beatColumns || 16), bar = c.repeat ? 0 : +$("dawBeatBar").value || 0;
+    return bar * project.meter + step * stepSize;
+  });
+  /* Piano roll: a ruler strip above the scrolling grid, kept in step with its horizontal scroll. */
+  pianoRuler = document.createElement("div");
+  pianoRuler.id = "dawPianoRuler";
+  pianoRuler.hidden = true;
+  pianoRuler.setAttribute("data-ruler-hit", "");
+  pianoRuler.title = "Click or drag to move the clip playhead";
+  pianoRuler.innerHTML = '<div class="piano-ruler-track"><i class="ruler-head" aria-hidden="true"></i></div><span class="piano-ruler-corner">Bar</span>';
+  $("dawPianoRoll").before(pianoRuler);
+  pianoRulerTrack = pianoRuler.querySelector(".piano-ruler-track");
+  $("dawPianoRoll").addEventListener("scroll", () => { pianoRulerTrack.style.transform = "translateX(" + -$("dawPianoRoll").scrollLeft + "px)"; }, { passive: true });
+  rulerScrub(pianoRuler, (e, c) => {
+    if (!c) return NaN;
+    const r = pianoRuler.getBoundingClientRect(), scale = r.width / (pianoRuler.offsetWidth || r.width);
+    const x = (e.clientX - r.left) / scale + $("dawPianoRoll").scrollLeft - 56;
+    let at = Math.max(0, C.snap(x / pianoPx, gridStep(e)));
+    if (c.repeat) at = C.clamp(at - (c.loopBar || 0) * project.meter, 0, project.meter - 1e-6);
+    return at;
+  });
+  function renderPianoRuler(c) {
+    if (!pianoRuler) return;
+    const show = view === "piano" && c?.type === "midi" && !(mobile() && mobileScreen !== "pattern");
+    pianoRuler.hidden = !show;
+    if (!show) return;
+    const span = editorSpan(c);
+    pianoRulerTrack.style.width = 56 + span * pianoPx + "px";
+    pianoRulerTrack.style.transform = "translateX(" + -$("dawPianoRoll").scrollLeft + "px)";
+    const head = pianoRulerTrack.querySelector(".ruler-head");
+    pianoRulerTrack.replaceChildren(head);
+    const every = pianoPx < 28 ? project.meter : 1;
+    for (let b = 0; b < span; b += every) {
+      const tick = document.createElement("span");
+      const barStart = b % project.meter === 0;
+      tick.className = "ruler-tick" + (barStart ? " bar" : "") + (c.repeat && Math.floor(b / project.meter) === (c.loopBar || 0) ? " looped" : "");
+      tick.style.left = 56 + b * pianoPx + "px";
+      tick.textContent = barStart ? String(b / project.meter + 1) : pianoPx >= 44 ? (b / project.meter + 1 | 0) + "." + (b % project.meter + 1) : "";
+      pianoRulerTrack.append(tick);
+    }
+    if (c.repeat) {
+      const band = document.createElement("span");
+      band.className = "ruler-loop";
+      band.style.left = 56 + (c.loopBar || 0) * project.meter * pianoPx + "px";
+      band.style.width = project.meter * pianoPx + "px";
+      pianoRulerTrack.append(band);
+    }
+  }
+  function beatRulerRow(c, t, offset, stepSize, columns) {
+    const ruler = document.createElement("div");
+    ruler.className = "beat-ruler";
+    ruler.setAttribute("data-ruler-hit", "");
+    ruler.title = "Click or drag to move the clip playhead";
+    const label = document.createElement("span");
+    label.className = "beat-label beat-ruler-label";
+    label.textContent = c.repeat ? "Loop · bar " + ((c.loopBar || 0) + 1) : "Bar " + (offset / project.meter + 1);
+    /* A real (inert) button so every global button size rule matches the row delete buttons below. */
+    const gap = document.createElement("button");
+    gap.type = "button";
+    gap.tabIndex = -1;
+    gap.setAttribute("aria-hidden", "true");
+    gap.className = "beat-row-remove beat-ruler-gap dp-button-icon dp-button-icon-only";
+    gap.innerHTML = '<svg class="dp-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>';
+    ruler.append(label, gap);
+    const perBeat = Math.max(1, Math.round(1 / stepSize));
+    for (let step = 0; step < columns; step++) {
+      const cell = document.createElement("span");
+      cell.className = "beat-ruler-cell" + (step % perBeat === 0 ? " beat-accent" : "");
+      cell.dataset.rulerStep = step;
+      if (step % perBeat === 0) cell.textContent = String(Math.floor(step * stepSize) + 1);
+      ruler.append(cell);
+    }
+    return ruler;
+  }
+  function syncRulerCursor(selected, local) {
+    if (!pianoRulerTrack) return;
+    const head = pianoRulerTrack.querySelector(".ruler-head");
+    if (head) { head.style.left = 56 + Math.max(0, local) * pianoPx + "px"; head.style.display = local < 0 ? "none" : ""; }
+    const beatRuler = $("dawBeatMaker").querySelector(".beat-ruler");
+    let step = -1;
+    if (beatRuler && selected?.type === "midi" && local >= 0) {
+      const shown = selected.repeat ? selected.loopBar || 0 : +$("dawBeatBar").value || 0, size = project.meter / (selected.beatColumns || 16);
+      if (Math.floor(local / project.meter + 1e-9) === shown) step = Math.floor((local - shown * project.meter) / size + 1e-9);
+    }
+    const key = (beatRuler ? "b" : "") + step;
+    if (key === lastRulerStep) return;
+    lastRulerStep = key;
+    beatRuler?.querySelectorAll("[data-ruler-step]").forEach((cell) => cell.classList.toggle("cursor", +cell.dataset.rulerStep === step));
+  }
+
+  /* ---------- Confirmation dialog for destructive pattern edits ---------- */
+  function confirmAction({ title, message, confirm = "Delete" }) {
+    return new Promise((resolve) => {
+      let d = $("dawConfirmDialog");
+      if (!d) {
+        d = document.createElement("dialog");
+        d.id = "dawConfirmDialog";
+        d.className = "daw-confirm";
+        d.setAttribute("aria-labelledby", "dawConfirmTitle");
+        d.setAttribute("aria-describedby", "dawConfirmMessage");
+        d.innerHTML = '<button type="button" data-close aria-label="Close">×</button><h2 id="dawConfirmTitle"></h2><p id="dawConfirmMessage"></p><div class="daw-confirm-actions"><button type="button" data-confirm-cancel>Cancel</button><button type="button" data-confirm-ok class="daw-danger"></button></div>';
+        document.body.append(d);
+        d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+      }
+      d.querySelector("#dawConfirmTitle").textContent = title;
+      d.querySelector("#dawConfirmMessage").textContent = message;
+      d.querySelector("[data-confirm-ok]").textContent = confirm;
+      let settled = false;
+      const finish = (value) => { if (settled) return; settled = true; d.onclose = null; if (d.open) d.close(); resolve(value); };
+      d.querySelector("[data-confirm-ok]").onclick = () => finish(true);
+      d.querySelector("[data-confirm-cancel]").onclick = () => finish(false);
+      d.querySelector("[data-close]").onclick = () => finish(false);
+      d.onclose = () => finish(false);
+      d.showModal();
+      d.querySelector("[data-confirm-cancel]").focus();
+    });
+  }
+
+  /* ---------- Row actions: delete row, clear row, clear entire pattern ---------- */
+  const rowLabel = (pitch, t) => t?.type === "drums" && pitch >= 35 && pitch <= 81 ? window.DAWPresets.drums[pitch - 35].name + " (" + pitchName(pitch) + ")" : pitchName(pitch);
+  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  async function deleteRow(pitch) {
+    const c = clip(), t = track();
+    if (c?.type !== "midi") return;
+    const count = c.notes.filter((n) => n.pitch === pitch).length, name = rowLabel(pitch, t);
+    const ok = await confirmAction({ title: "Delete the " + name + " row?", message: (count ? "This removes the row and its " + plural(count, "note") + " from every bar of “" + c.name + "”." : "This removes the empty row from the beat maker.") + " Undo brings it back.", confirm: "Delete row" });
+    if (!ok || clip()?.id !== c.id) return;
+    edit(() => {
+      const cc = clip();
+      for (const n of cc.notes) if (n.pitch === pitch) noteSelection.delete(n.id);
+      cc.notes = cc.notes.filter((n) => n.pitch !== pitch);
+      cc.beatRows = beatPitches(cc, t).filter((p) => p !== pitch);
+    });
+    status("Deleted the " + name + " row" + (count ? " and " + plural(count, "note") : "") + ". Undo brings it back.");
+  }
+  async function clearRow(pitch) {
+    const c = clip(), t = track();
+    if (c?.type !== "midi") return;
+    const count = c.notes.filter((n) => n.pitch === pitch).length, name = rowLabel(pitch, t);
+    if (!count) { status("The " + name + " row is already empty."); return; }
+    const ok = await confirmAction({ title: "Clear the " + name + " row?", message: "This removes " + plural(count, "note") + " from every bar of “" + c.name + "”. The row stays. Undo brings the notes back.", confirm: "Clear row" });
+    if (!ok || clip()?.id !== c.id) return;
+    edit(() => {
+      const cc = clip();
+      cc.beatRows = [...new Set([...beatPitches(cc, t), pitch])].sort((a, b) => a - b);
+      for (const n of cc.notes) if (n.pitch === pitch) noteSelection.delete(n.id);
+      cc.notes = cc.notes.filter((n) => n.pitch !== pitch);
+    });
+    status("Cleared " + plural(count, "note") + " from the " + name + " row.");
+  }
+  async function clearPattern() {
+    const c = clip();
+    if (c?.type !== "midi") return;
+    if (!c.notes.length) { status("This pattern is already empty."); return; }
+    const ok = await confirmAction({ title: "Clear the entire pattern?", message: "This removes all " + plural(c.notes.length, "note") + " from every bar of “" + c.name + "”. Rows stay in place. Undo brings the notes back.", confirm: "Clear pattern" });
+    if (!ok || clip()?.id !== c.id) return;
+    const count = c.notes.length;
+    edit(() => { clip().notes = []; noteSelection.clear(); });
+    status("Cleared " + plural(count, "note") + " from “" + c.name + "”. Undo brings them back.");
+  }
+  function closeRowMenu() {
+    const menu = $("dawRowMenu");
+    if (!menu) return;
+    menu.remove();
+    document.removeEventListener("pointerdown", rowMenuOutside, true);
+    window.removeEventListener("blur", closeRowMenu);
+    window.removeEventListener("resize", closeRowMenu);
+  }
+  function rowMenuOutside(e) { if (!e.target.closest?.("#dawRowMenu")) closeRowMenu(); }
+  function openRowMenu(x, y, pitch) {
+    const c = clip(), t = track();
+    if (c?.type !== "midi" || busy || recorder) return;
+    closeRowMenu();
+    const count = c.notes.filter((n) => n.pitch === pitch).length;
+    const menu = document.createElement("div");
+    menu.id = "dawRowMenu";
+    menu.className = "daw-row-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", rowLabel(pitch, t) + " row");
+    const head = document.createElement("div");
+    head.className = "daw-row-menu-title";
+    head.textContent = rowLabel(pitch, t) + " · " + plural(count, "note");
+    menu.append(head);
+    for (const [label, hint, fn, danger] of [["Delete row", "Remove the row and its notes", () => deleteRow(pitch), true], ["Clear row", count ? "Remove its notes, keep the row" : "Row is empty", () => clearRow(pitch), false], ["Clear entire pattern", "Remove every note in every bar", clearPattern, true]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.className = danger ? "danger" : "";
+      b.innerHTML = "<span></span><small></small>";
+      b.firstChild.textContent = label;
+      b.lastChild.textContent = hint;
+      b.onclick = () => { closeRowMenu(); safe(fn)(); };
+      menu.append(b);
+    }
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll("[role=menuitem]")], i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); closeRowMenu(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus(); }
+      else if (e.key === "Tab") return;
+      e.stopPropagation();
+    });
+    menu.style.visibility = "hidden";
+    document.body.append(menu);
+    const zoom = uiScale / 100, w = menu.offsetWidth, h = menu.offsetHeight;
+    const vw = window.innerWidth / zoom, vh = window.innerHeight / zoom;
+    menu.style.left = Math.max(6, Math.min(x / zoom, vw - w - 6)) + "px";
+    menu.style.top = Math.max(6, Math.min(y / zoom, vh - h - 6)) + "px";
+    menu.style.visibility = "";
+    menu.querySelector("[role=menuitem]").focus({ preventScroll: true });
+    document.addEventListener("pointerdown", rowMenuOutside, true);
+    window.addEventListener("blur", closeRowMenu);
+    window.addEventListener("resize", closeRowMenu);
+  }
+  for (const host of [$("dawBeatMaker"), $("dawPianoRoll")]) host.addEventListener("scroll", closeRowMenu, { passive: true });
+  /* Empty piano-roll space: right-click opens the menu for the row under the pointer. */
+  $("dawPianoGrid").addEventListener("contextmenu", (e) => {
+    const grid = $("dawPianoGrid");
+    if (e.target !== grid) return;
+    e.preventDefault();
+    const r = grid.getBoundingClientRect(), scale = r.width / parseFloat(grid.style.width || r.width), y = (e.clientY - r.top) / scale;
+    openRowMenu(e.clientX, e.clientY, C.clamp(127 - Math.floor(y / pianoRowHeight()), 0, 127));
+  });
+
+  /* ---------- Drum-safe octave tools ---------- */
+  function setOctave(next) {
+    const drums = track()?.type === "drums";
+    octave = C.clamp(next, drums ? 2 : 0, drums ? 5 : 8);
+    renderKeyboard();
+  }
+  function syncKeyboardKind() {
+    const kind = track()?.type === "drums" ? "drums" : "notes";
+    if (kind === keyboardKind) return;
+    keyboardKind = kind;
+    setOctave(octave);
+  }
+
+  /* Left-edge resize keeps the note's end fixed and never crosses the previous note on the same row. */
+  function leftEdgeStart(n, delta) {
+    const c = clip(), end = n.start + n.duration;
+    const prev = (c?.notes || []).filter((o) => o.id !== n.id && o.pitch === n.pitch && o.start < n.start - 1e-6).reduce((m, o) => Math.max(m, o.start + o.duration), 0);
+    const lo = Math.min(prev, n.start), hi = Math.max(n.start, end - 0.0625);
+    return C.clamp(n.start + delta, lo, hi);
+  }
+
+
 
   const musicBox=window.KitBoxSelect?.dom({host:$('dawArrangement'),button:$('dawBoxSelect'),selector:'.daw-clip:not(.clip-ghost)',id:n=>n.dataset.clipId,exclude:'button,input,select,.track-head,#dawRuler',mobile:()=>mobile(),blocked:()=>busy||!!recorder||recordPending,canStart:e=>(!!e.target.closest('.track-lane,#dawTracks')||e.target===$('dawArrangement')),getSelection:()=>selection,setSelection:ids=>{selection.clear();for(const id of ids)selection.add(id);clipId=[...selection].at(-1)||null;const c=clip();if(c){trackId=c.trackId;view=c.editorView||view;}noteSelection.clear();render();status(selection.size+' clips selected.');},click:e=>{const lane=document.elementFromPoint?.(e.x,e.y)?.closest('.track-lane');if(lane){const r=lane.getBoundingClientRect();beat=Math.max(0,(e.x-r.left)/(r.width/parseFloat(lane.style.width))/px);durationLabel();}}});
   window.DAWWorkspace = {status,get track(){return track()},get clip(){return clip()},get boxSelector(){return musicBox;}, get project() {

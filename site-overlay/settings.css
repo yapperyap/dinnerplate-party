@@ -1,0 +1,167 @@
+.kit-settings{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(470px,calc(100% - 32px));padding:28px;max-height:85dvh;overflow:auto;line-height:1.5}.kit-settings::backdrop{background:#0009;backdrop-filter:blur(5px)}.kit-settings h2{font:500 26px var(--ui-font);margin:15px 0 24px}.kit-settings h3{font:500 16px var(--ui-font);margin:18px 0}.kit-settings label{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px;font:12px var(--ui-font);margin:17px 0;color:var(--text)}.kit-settings label>input[type=range],.kit-settings select{width:100%}.kit-settings input[type=range]{accent-color:var(--green)}.kit-settings select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:10px}.kit-settings input[type=color]{height:32px;width:48px;border:1px solid var(--line);padding:2px}.kit-settings p{font:11px/1.7 var(--ui-font);color:var(--muted)}.kit-settings .settings-check{justify-content:start}.kit-settings .settings-check input{width:auto;accent-color:var(--green)}.kit-settings hr{border:0;border-top:1px solid var(--line)}.kit-settings button{border:1px solid var(--line);padding:9px 13px;background:var(--bg);color:var(--text);border-radius:5px}.kit-settings .settings-close{position:static;background:none!important;font-size:24px;padding:0 5px;border:0;color:var(--muted)}.custom-palette{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}.kit-settings output{font:11px monospace;color:var(--green)}[data-reduced-motion=true] *,[data-reduced-motion=true] *::before,[data-reduced-motion=true] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.cut-nav{display:flex;align-items:center;gap:13px;margin:24px 0 8px;padding:15px 12px;border:1px solid var(--pink);border-radius:6px;background:color-mix(in srgb,var(--pink) 9%,var(--bg2));color:var(--text);text-decoration:none;font-weight:600}.cut-nav span{font-size:21px;color:var(--pink)}.cut-nav small{display:block;font:8px monospace;color:var(--muted);letter-spacing:1px;margin-top:5px}.cut-nav>i{font-style:normal;margin-left:auto;color:var(--pink)}.site-settings{display:flex;gap:9px;align-items:center;background:none;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:10px 12px;margin:16px 0;cursor:pointer}.site-settings:hover{border-color:var(--green);color:var(--green)}:root .panel,:root .card{background:var(--panel)}@media(max-width:760px){.cut-nav{margin:15px 0 0;padding:10px 15px}.cut-nav small{display:inline;margin-left:8px}.site-settings{position:absolute;right:20px;top:12px}.cut-nav>span{font-size:18px}}
+
+:root{accent-color:var(--green,#31731c)}
+:root button:is(.primary,.accent){background-color:var(--green)!important;color:var(--accent-text,#162013)!important;border-color:var(--green)!important}:root .kit-settings button,:root .quiet{color:var(--text)}:root nav button.active{background:color-mix(in srgb,var(--green) 10%,transparent)}
+
+body:not(.cut-app) aside{overflow-y:auto;overscroll-behavior:contain}body:not(.cut-app) .side-label{margin-top:35px;margin-bottom:15px}body:not(.cut-app) nav button{padding-top:10px;padding-bottom:10px}
+:root nav button:hover{background:color-mix(in srgb,var(--green) 10%,var(--bg2))}:root .tool-body button.secondary{background:var(--bg2);color:var(--text)}:root .side-bottom p,:root .hero p,:root .section-title>span,:root .card p,:root .breadcrumb,:root footer{color:var(--muted)}:root .transport .play{color:var(--accent-text,#162013)}
+.theme-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 22px}.kit-settings .theme-card{display:block;width:100%;min-width:0;text-align:left;padding:8px;background:var(--sw-bg);color:var(--sw-text);border:1px solid var(--sw-line);border-radius:7px;cursor:pointer;white-space:normal;transition:border-color .12s,transform .12s}.kit-settings .theme-card:hover{transform:translateY(-2px);border-color:var(--sw-accent)}.kit-settings .theme-card[aria-pressed=true]{outline:2px solid var(--green);outline-offset:1px}.theme-skeleton{display:block;border:1px solid var(--sw-line);border-radius:4px;overflow:hidden;height:62px;background:var(--sw-bg2)}.skeleton-top{display:flex;gap:3px;padding:4px 5px;height:12px;border-bottom:1px solid var(--sw-line)}.skeleton-top i{width:3px;height:3px;border-radius:50%;background:var(--sw-accent)}.skeleton-top i:nth-child(2){opacity:.6}.skeleton-top i:nth-child(3){opacity:.3}.skeleton-body{display:flex;height:35px}.skeleton-nav{width:21%;border-right:1px solid var(--sw-line);padding:6px 4px}.skeleton-nav i{display:block;height:2px;margin-bottom:4px;background:var(--sw-muted);border-radius:2px}.skeleton-nav i:first-child{background:var(--sw-accent)}.skeleton-content{display:block;flex:1;padding:5px}.skeleton-title{display:block;width:55%;height:3px;background:var(--sw-text);border-radius:2px}.skeleton-panels{display:flex;gap:4px;margin-top:5px}.skeleton-panels i{display:block;background:var(--sw-panel);border:1px solid var(--sw-line);height:10px;flex:1;border-radius:2px}.skeleton-line{display:block;height:2px;background:var(--sw-muted);width:70%;margin-top:4px;opacity:.5}.skeleton-timeline{display:flex;gap:4px;padding:4px 5px;border-top:1px solid var(--sw-line);height:14px}.skeleton-timeline i{display:block;width:37%;height:4px;border-radius:2px;background:var(--sw-accent)}.skeleton-timeline i:nth-child(2){opacity:.4;width:23%}.theme-card-name{display:flex;gap:5px;justify-content:space-between;align-items:start;font:10px/1.35 var(--ui-font);margin-top:8px;min-height:26px;overflow-wrap:anywhere}.theme-check{font-size:13px;font-weight:bold;color:var(--sw-accent)}@media(max-width:480px){.kit-settings .settings-themes .theme-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.settings-transfer-actions{display:flex;gap:9px;flex-wrap:wrap}.settings-transfer-actions button{flex:1;min-width:120px}.kit-settings{position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 28px);max-width:calc(100vw - 28px);overflow:auto;box-sizing:border-box;overscroll-behavior:contain}
+
+.kit-settings .settings-search-bar{display:flex;align-items:center;gap:6px;padding:8px 0;margin-bottom:10px}.kit-settings .settings-search{flex:1;min-width:0;width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);padding:10px;font:14px var(--ui-font)}.kit-settings .settings-search-clear{flex:none;min-width:34px;padding:5px;font-size:20px}.kit-settings .settings-search-result{margin:0 0 12px}.kit-settings .settings-search-group{border-top:1px solid var(--line);padding-top:8px;margin-top:10px}.kit-settings .settings-search-group:first-child{border-top:0;margin-top:0}.kit-settings .settings-filter-hidden{display:none!important}.kit-settings input[type=number]{width:100%;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);padding:9px;font:14px var(--ui-font)}.kit-settings .settings-search-clear[hidden],.kit-settings .settings-search-result[hidden]{display:none!important}@media(max-width:760px){.kit-settings .settings-search{font-size:16px}}
+/* Panel transparency does not reduce text opacity or modal legibility. */
+:root body dialog{background-color:var(--panel-solid,var(--panel))!important}
+
+.theme-card-name{position:relative;display:block;padding-right:12px;min-height:39px}.theme-card-name .theme-check{position:absolute;right:0;top:0}.theme-kind{display:block;font:9px/1.4 var(--ui-font);color:var(--sw-muted);margin-top:3px}
+.kit-settings .settings-search-clear{background:var(--bg)!important;color:var(--text)!important}
+
+.settings-themes{border:1px solid var(--line);border-radius:8px;padding:0 12px;margin:14px 0;min-width:0}
+.settings-themes>summary{cursor:pointer;padding:12px 0;font-weight:700;min-height:44px}
+.settings-themes .theme-gallery{margin-bottom:12px}
+
+
+
+.kit-settings .settings-transfer-actions{display:flex;flex-wrap:wrap;gap:10px}.kit-settings [data-cache-page],.kit-settings [data-cache-site]{height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;padding:10px 14px;max-width:100%}
+
+/* Neutral settings actions retain the active theme; preview cards keep their own palette. */
+:root body .kit-settings button:not(.theme-card):not(.settings-close){background:var(--bg);color:var(--text)!important;border:1px solid var(--line);font-weight:500;min-height:36px;line-height:1.4}
+:root body .kit-settings button:not(.theme-card):hover{background:var(--bg2);border-color:var(--green)}
+:root body .kit-settings .theme-card[aria-pressed=true]{background:var(--sw-bg);color:var(--sw-text)!important}
+.kit-settings::backdrop{backdrop-filter:none}.kit-settings label{font-size:13px}.kit-settings p{font-size:12px}.kit-settings .contrast-palette{display:grid;gap:10px;grid-template-columns:1fr 1fr;padding:10px 0}.kit-settings .contrast-palette[hidden]{display:none}.kit-settings .contrast-palette label{margin:0}.kit-settings .contrast-palette p,.kit-settings .contrast-palette button{grid-column:1/-1}.kit-settings .contrast-palette p{margin:4px 0}
+
+.notepad-launcher{display:inline-grid;place-items:center;width:36px;height:36px;min-height:36px;padding:6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);cursor:pointer;flex:none;font-size:20px}.notepad-launcher:hover{border-color:var(--green)}
+
+/* Header controls use one neutral surface across apps and themes. */
+:root{--dp-header-button-bg:var(--bg2,var(--panel))}
+header:is(.dp-app-header,.dp-theme-header){--dp-header-button-size:36px}
+body header:is(.dp-app-header,.dp-theme-header) button:not(:where(.primary,.accent,.play,.record,.danger,[aria-pressed="true"])){
+ background-color:var(--dp-header-button-bg)!important;
+ color:var(--text)!important;
+ border-color:var(--line)!important;
+}
+body header:is(.dp-app-header,.dp-theme-header) button:not(:where(.primary,.accent,.play,.record,.danger,[aria-pressed="true"],:disabled)):hover{border-color:var(--green)!important}
+body header button:is(#notepadLauncher,.dp-notepad-peer){
+ box-sizing:border-box!important;
+ display:inline-grid!important;
+ place-items:center;
+ width:var(--dp-header-button-size,36px)!important;
+ min-width:var(--dp-header-button-size,36px)!important;
+ max-width:var(--dp-header-button-size,36px)!important;
+ height:var(--dp-header-button-size,36px)!important;
+ min-height:var(--dp-header-button-size,36px)!important;
+ max-height:var(--dp-header-button-size,36px)!important;
+ padding:0!important;
+ margin:0!important;
+ flex:none!important;
+ background:var(--dp-header-button-bg,var(--bg2,var(--panel)))!important;
+ border:1px solid var(--line)!important;
+ border-radius:5px!important;
+ color:var(--text)!important;
+ box-shadow:none!important;
+ cursor:pointer;
+}
+body header button:is(#notepadLauncher,.dp-notepad-peer):hover{border-color:var(--green)!important;color:var(--green)!important}
+#notepadLauncher svg{display:block;flex:none}
+@media(max-width:800px){
+ header:is(.dp-app-header,.dp-theme-header){--dp-header-button-size:44px}
+}
+
+.kit-settings .theme-gallery .theme-card {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+
+.kit-settings .settings-dialog-heading {
+  position:sticky;
+  inset-block-start:0;
+  z-index:4;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:8px;
+  background:var(--panel-solid,var(--panel,var(--bg)));
+}
+.kit-settings .settings-dialog-heading h2 { margin:0; }
+.kit-settings .settings-dialog-heading :is(.settings-search-bar,.settings-search-result) {
+  grid-column:1 / -1;
+}
+.kit-settings :is(.settings-shortcuts,.settings-search-body [data-setting]) {
+  scroll-margin-block-start:7rem;
+}
+
+/* Seat the shared pair at the end of the header, including on wrapped rows. */
+body header .dp-header-end {
+  display:flex!important;
+  flex:none;
+  align-items:center;
+  gap:6px;
+  margin-inline-start:auto;
+  order:1000;
+}
+body header .dp-header-end button.dp-header-icon {
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  position:static!important;
+  margin:0!important;
+  padding:0!important;
+  flex:none!important;
+  color:var(--text);
+  background:var(--dp-header-button-bg,var(--bg2,var(--panel)));
+  border:1px solid var(--line);
+  border-radius:5px;
+}
+body header .dp-header-end button:focus-visible { outline:2px solid var(--cyan,var(--green)); }
+body header .dp-header-end button:hover { border-color:var(--green); }
+.dp-page-commands nav { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+
+/* Paint the entire sticky area, including the dialog's top and side padding. */
+.kit-settings .settings-dialog-heading::before {
+  content:"";
+  position:absolute;
+  inset:-32px -32px 0;
+  z-index:-1;
+  background:inherit;
+  pointer-events:none;
+}
+.kit-settings { overflow-x:hidden; }
+@media (max-width:520px) {
+  body header.dp-app-header:has(> .dp-header-end) { flex-wrap:wrap!important; }
+  body header.dp-app-header > .dp-header-end { gap:4px; }
+}
+
+/* Dialog rows must not inherit app-level label grids (e.g. .local-app label). */
+dialog.kit-settings label{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px;min-width:0}
+dialog.kit-settings label.settings-check{flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:10px;line-height:1.35;cursor:pointer}
+dialog.kit-settings label.settings-check>input[type=checkbox]{flex:none;display:inline-block;width:16px;height:16px;min-height:0;margin:0;padding:0}
+dialog.kit-settings label>input[type=range],dialog.kit-settings label>select{width:100%}
+dialog.kit-settings.kit-settings{overflow-x:hidden}
+
+/* Storage manager */
+.kit-settings .storage-manager{border:1px solid var(--line);border-radius:10px;padding:14px;margin:14px 0;background:var(--bg)}
+.kit-settings .storage-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kit-settings .storage-head>div{display:grid;gap:2px;min-width:0}
+.kit-settings .storage-head strong{font:600 13px var(--ui-font)}
+.kit-settings .storage-head span{font:11px var(--ui-font);color:var(--muted)}
+.kit-settings .storage-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 4px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kit-settings .storage-toolbar label{margin:0}
+.kit-settings .storage-manager button{padding:6px 12px;font:12px var(--ui-font);white-space:nowrap}
+.kit-settings .storage-manager button:disabled{opacity:.45;cursor:default}
+.kit-settings .storage-group{font:600 11px var(--ui-font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px}
+.kit-settings .storage-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.kit-settings .storage-row:last-child{border-bottom:0}
+.kit-settings .storage-row label.storage-pick{margin:0;min-width:0}
+.kit-settings .storage-name{display:grid;gap:1px;min-width:0}
+.kit-settings .storage-name b{font:500 13px var(--ui-font);overflow-wrap:anywhere}
+.kit-settings .storage-name small{font:11px var(--ui-font);color:var(--muted);overflow-wrap:anywhere}
+.kit-settings .storage-size{font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);text-align:right;white-space:nowrap;min-width:64px}
+.kit-settings .storage-confirm{margin:10px 0 4px;padding:12px;border:1px solid var(--pink);border-radius:8px}
+.kit-settings .storage-confirm p{margin:0 0 10px;color:var(--text);font:12px/1.5 var(--ui-font)}
+.kit-settings .storage-confirm-actions{display:flex;gap:8px;justify-content:flex-end}
+body .kit-settings .storage-danger,body .kit-settings [data-storage-delete-selected]:not(:disabled){color:var(--pink)!important;border-color:var(--pink)!important}
+.kit-settings .storage-empty{margin:14px 0 4px}
+.kit-settings .storage-manager [data-storage-status]{margin:10px 0 0}
+.kit-settings .storage-advanced{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+.kit-settings .storage-advanced>summary{font:600 11px var(--ui-font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:4px 0}
+.kit-settings .storage-warning{margin:8px 0 4px;color:var(--pink)}
+.kit-settings details.storage-advanced{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0 0;margin:16px 0 0}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>NFC Reader &amp; Writer · dinnerplate</title>
+<meta name="description" content="Read NDEF tags or write a link or text to a writable tag.">
+<script src="app-routes.js"></script>
+<link rel="stylesheet" href="style.css?v=20261122-buttons">
+<link rel="stylesheet" href="settings.css?v=20261218-storage">
+<link rel="stylesheet" href="brand.css">
+<link rel="stylesheet" href="command-bar.css">
+<link rel="stylesheet" href="local-apps.css?v=20261122-buttons">
+<script defer src="command-catalog.js"></script>
+<script defer src="command-shortcuts.js"></script>
+<script src="settings.js?v=20261124-stable-ui"></script>
+<link rel="canonical" href="https://dinnerplate.party/nfc">
+<script defer src="offline-app.js"></script>
+<link rel="stylesheet" href="ui-font.css">
+<link rel="stylesheet" href="ui-icons.css">
+<script defer src="ui-icons.js"></script>
+<script defer src="header-controls.js?v=20261124-stable-ui"></script>
+<link rel="stylesheet" href="phone-layout.css?v=20261124-editor-controls">
+<link rel="stylesheet" href="tag-tools.css">
+<script defer src="nfc.js"></script>
+</head>
+<body class="local-app" data-app="nfc">
+<a class="skip-main" href="#mainContent">Skip to content</a>
+<header class="app-header dp-app-header"><a class="brand" href="index.html"><span class="brandmark" aria-hidden="true">[<i>↗</i>]</span><span class="brand-word"><strong>dinner</strong><span class="light">plate</span><span class="dot">.</span></span></a><nav aria-label="App navigation"><span class="dp-top-controls"><button type="button" id="notepadLauncher" class="notepad-launcher dp-header-icon dp-button-icon dp-button-icon-only" aria-label="Notepad" title="Notepad · Ctrl/⌘ Alt Shift Y" data-ui-icon="notepad"><span hidden></span><svg focusable="false" aria-hidden="true" viewBox="0 0 24 24" class="dp-icon"><path d="M5 5h14v16H5zM8 3v4m4-4v4m4-4v4M8 11h8m-8 4h8" /></svg></button></span><button id="appSettings" hidden>App settings</button></nav><span class="dp-header-end"><button aria-label="Commands" title="Commands" data-fallback-commands="" class="command-launcher dp-header-icon dp-button-icon dp-button-icon-only" type="button"><span hidden>⌘</span><svg focusable="false" aria-hidden="true" viewBox="0 0 24 24" class="dp-icon"><path d="m5 7 5 5-5 5m8 0h6" /></svg></button><button title="Settings" class="dp-header-icon dp-button-icon dp-button-icon-only" data-open-settings="" aria-label="Settings"><span hidden>⚙</span><svg focusable="false" aria-hidden="true" viewBox="0 0 24 24" class="dp-icon"><path d="m10 2 4 0 .6 3 1.6.9 2.9-1 2 3.4-2.2 2.1v1.9l2.2 2.1-2 3.4-2.9-1-1.6.9-.6 3h-4l-.6-3-1.6-.9-2.9 1-2-3.4 2.2-2.1v-1.9L2.9 8.3l2-3.4 2.9 1 1.6-.9L10 2Zm5 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z" /></svg></button></span></header>
+<main id="mainContent" class="tag-main">
+<div class="app-intro">
+  <h1>NFC Reader &amp; Writer</h1>
+  <p>Read NDEF tags or write a link or text to a writable tag.</p>
+</div>
+<p id="nfcCompatibility" class="panel tag-compatibility" hidden>To read or write NFC tags, open this page in Chrome on an Android phone with NFC enabled. iPhone and desktop browsers do not support Web NFC.</p>
+<div class="tag-tools-grid">
+  <section class="panel" aria-labelledby="nfcReadHeading">
+    <h2 id="nfcReadHeading">Read a tag</h2>
+    <div class="tag-actions">
+      <button id="nfcScan" type="button" class="primary" disabled>Start scanning</button>
+      <button id="nfcStop" type="button" disabled>Stop scanning</button>
+    </div>
+    <p id="nfcScanStatus" class="tag-status" role="status"></p>
+    <div id="nfcResult" hidden>
+      <p id="nfcSerial" class="tag-help"></p>
+      <p id="nfcEmpty" class="tag-help" hidden>This tag is empty.</p>
+      <ol id="nfcRecords" class="tag-records" aria-label="Tag records"></ol>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="nfcWriteHeading">
+    <h2 id="nfcWriteHeading">Write a tag</h2>
+    <form id="nfcForm" class="tag-stack">
+      <fieldset id="nfcFields" class="tag-fields tag-stack" aria-label="Tag contents" disabled>
+        <label for="nfcType">
+          Record type
+          <select id="nfcType"><option value="text">Text</option><option value="url">Website link</option></select>
+        </label>
+        <label for="nfcContent">
+          Content
+          <textarea id="nfcContent" rows="3" required></textarea>
+        </label>
+        <label for="nfcOverwrite" class="tag-check">
+          <input id="nfcOverwrite" type="checkbox">
+          Replace existing tag contents
+        </label>
+      </fieldset>
+      <div class="tag-actions">
+        <button id="nfcWrite" type="submit" class="primary" disabled>Write tag</button>
+        <button id="nfcCancel" type="button" disabled>Cancel write</button>
+      </div>
+      <p id="nfcWriteStatus" class="tag-status" role="status"></p>
+    </form>
+  </section>
+</div>
+<footer class="app-footer"><span><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="licenses.html">Software notices</a></span><a href="index.html">← Back to workshop</a></footer>
+</main>
+</body>
+</html>

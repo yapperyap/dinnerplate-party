@@ -30,3 +30,6 @@ body.local-app[data-app=chess] header.dp-app-header #mode {appearance:auto;width
  .chess-captures {display:grid;grid-template-columns:1fr 1fr;align-self:center}
  .chess-capture-row+.chess-capture-row {align-items:flex-start}
 }
+.chess-mode-bar [hidden]{display:none!important}
+.chess-auto-option{white-space:nowrap;min-height:36px;cursor:pointer}
+.chess-auto-option input{width:16px;height:16px;margin:0;accent-color:var(--green)}
