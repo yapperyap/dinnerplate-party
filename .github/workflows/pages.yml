@@ -48,7 +48,7 @@ jobs:
                   updated = updated.replace('<head>', '<head><script defer src="local-download.js"></script>', 1)
               if 'dp-app-header' in updated and 'href="header-controls.css' not in updated:
                   updated = updated.replace('</head>', '<link rel="stylesheet" href="header-controls.css"></head>', 1)
-              updated = re.sub(r'((?:src|href)="(?:local-download\.js|settings\.js|header-controls\.css|command-catalog\.js|main-command\.js|pdf\.js|notes\.js|cad\.js|cleaner\.js|editor\.js|daw\.js|files\.js|recorder\.js|photo\.js))(?:\?[^\"]*)?"', rf'\1?v={rev}"', updated)
+              updated = re.sub(r'((?:src|href)="(?:local-download\.js|settings\.js|header-controls\.css|command-catalog\.js|main-command\.js|pdf\.js|notes\.js|cad\.js|cleaner\.js|editor\.js|daw\.js|files\.js|recorder\.js|photo\.js|settings\.css|editor\.css|daw\.css|project-bridge\.js|project-library\.js|daw-core\.js|daw-engine\.js|daw-mixer\.js|daw-waveform\.js|editor-model\.js|video-grade\.js|video-scopes\.js|video-filmstrip\.js))(?:\?[^\"]*)?"', rf'\1?v={rev}"', updated)
               if updated != html:
                   page.write_text(updated)
           for script in root.glob('*.js'):
