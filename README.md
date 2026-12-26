@@ -1,34 +1,33 @@
 # Dinnerplate
 
-Dinnerplate is a local-first browser workspace for editing media and PDFs, making music, taking notes, and using other tools. The live site is [dinnerplate.party](https://dinnerplate.party).
+Dinnerplate is a free, local-first browser workspace for creative work, productivity, and everyday utilities. Open it in your browser and start working without installing a desktop application or creating an account.
 
-## Download version 154
+**[Visit dinnerplate.party](https://dinnerplate.party)** · **[Download the offline release](https://github.com/yapperyap/dinnerplate-party/releases)**
 
-Open [release v154](https://github.com/yapperyap/dinnerplate-party/releases/tag/v154) and expand **Assets**.
+## What's inside
 
-| File | Use it to |
-| --- | --- |
-| `dinnerplate-local-html.zip` | Run Dinnerplate locally, including offline. |
-| `dinnerplate-source-v154.tar.gz` | Edit or host the website. This archive contains the editable HTML, CSS, JavaScript, bundled assets, build scripts, and tests. |
-| `SHA256SUMS.txt` | Verify both downloads. |
+- **Video editing** — multitrack timelines, precision trimming, transitions, titles, keyframes, audio mixing, color grading, scopes, and local video export.
+- **Music and audio** — piano roll, beat maker, instruments, channel-strip mixer, audio recording, effects, stem export, and mastering tools.
+- **Photo editing and 3D design** — image adjustments, compositing, drawing, and browser-based 3D modeling.
+- **Productivity** — PDF editing, document scanning, notes, office tools, ebook reader, file organization, and metadata cleaning.
+- **Utilities and experiments** — local AI, offline Wikipedia, QR code generation, NFC tools on supported devices, device tests, chess, soundboard, and more.
 
-Use the named source archive for the website. GitHub’s automatically generated source downloads contain the repository files at the release tag.
+Dinnerplate is designed to keep your projects and imported files in your browser's local storage. Some optional tools need additional downloads or compatible hardware. Export important projects and keep your own backups.
 
-## Run the offline version
+## Use Dinnerplate offline
 
-1. Extract the entire `dinnerplate-local-html.zip` file to its own folder.
-2. Open the extracted `dinnerplate` folder. On Windows, double-click `start-local.bat`. On macOS or Linux, open a terminal in that folder and run `python3 start-local.py`. The launcher uses Python 3 and serves Dinnerplate on your computer.
-3. Open the local address shown by the launcher if it does not open automatically. Keep the terminal open while you use Dinnerplate.
+Open the [Releases page](https://github.com/yapperyap/dinnerplate-party/releases), select the latest release, and download `dinnerplate-local-html.zip` from **Assets**. The included `SHA256SUMS.txt` lets you verify the download.
 
-Some apps need the launcher to load their modules. Optional AI models, Wikipedia archives, and emulator images are separate downloads. Export your projects from the live site and import them into your local copy to bring your work with you.
+1. Extract the entire ZIP into a folder.
+2. In the extracted `dinnerplate` folder, double-click `start-local.bat` on Windows, or run `python3 start-local.py` on macOS or Linux.
+3. Open the local address shown by the launcher. Keep its terminal open while you work.
 
-## Host your own copy
+The launcher uses Python 3 and serves the files only on your computer. Some tools require the launcher rather than opening the HTML files directly; optional AI models, encyclopedia archives, and emulator images are separate downloads. Import an exported project to move it between the live and offline versions.
 
-1. Extract `dinnerplate-source-v154.tar.gz`. If your extractor leaves a `.tar` file, extract that file too.
-2. Open the extracted `dinnerplate-source-v154` folder. The `dist` folder contains the ready-to-host site. You can edit its HTML, CSS, and JavaScript without a build step.
-3. To preview locally, open a terminal in `dinnerplate-source-v154` and run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist`. On Windows, use `py -3` in place of `python3` if needed. Open `http://127.0.0.1:8000/` in your browser. Press Ctrl+C in the terminal to stop the server.
-4. To put your copy online, upload the entire `dist` folder to a static host as the site root. The host should serve `dist/index.html` at `/`. Enable HTTPS and set the host to resolve clean URLs to the corresponding HTML files. Check the home page and open an editor from it before sharing the address.
+## Source and self-hosting
 
-The [beginner hosting guide](docs/HOSTING.md) has step-by-step instructions for Netlify Drop and Caddy, plus troubleshooting.
+This repository contains the tracked site updates, deployment workflow, tests, and documentation. The workflow verifies the base source archive, applies the tracked overlay, and builds the same offline ZIP that is distributed on the live site and GitHub Releases.
 
-Earlier builds are listed in this repository’s [releases](https://github.com/yapperyap/dinnerplate-party/releases). The [original v106 download](https://github.com/yapperyap/dinnerplate-party-legacy/releases/tag/v106) is in the private legacy repository.
+For the full source and instructions, read the [self-hosting guide](docs/HOSTING.md). The original Dinnerplate code is licensed under the [MIT License](LICENSE); bundled third-party assets retain their own licenses.
+
+Made by [yapperyap](https://github.com/yapperyap).
