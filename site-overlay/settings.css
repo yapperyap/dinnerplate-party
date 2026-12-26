@@ -165,3 +165,11 @@ body .kit-settings .storage-danger,body .kit-settings [data-storage-delete-selec
 .kit-settings .storage-advanced>summary{font:600 11px var(--ui-font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:4px 0}
 .kit-settings .storage-warning{margin:8px 0 4px;color:var(--pink)}
 .kit-settings details.storage-advanced{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0 0;margin:16px 0 0}
+
+/* Local storage health: visible, optional browser durability request, no uploads. */
+.storage-health{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.storage-health>div{flex:1 1 220px;min-width:0}
+.storage-health p{color:var(--text);margin:.35em 0;line-height:1.45;font-size:.9em}
+.storage-health progress{display:block;width:100%;height:.65rem;accent-color:var(--green)}
+.storage-health small{display:block;color:var(--muted);margin-top:.35em;line-height:1.4}
+.storage-health button{flex:none;max-width:100%}

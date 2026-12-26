@@ -2,6 +2,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id), C = window.DAWCore, P = window.TimelinePlacement, E = window.DAWEngine, clone = (x) => structuredClone(x), assets = /* @__PURE__ */ new Map(), wavePeaks = /* @__PURE__ */ new WeakMap(), undo = [], redo = [], selection = /* @__PURE__ */ new Set(), noteSelection = /* @__PURE__ */ new Set();
   let project = C.blank(), trackId = project.tracks[1].id, clipId = project.clips[1].id, beat = 0, px = 36, view = "beat", octave = 4, library = null, context = null, graph = null, liveGraph = null, playing = false, startBeat = 0, startTime = 0, stopBeat = 0, pumpTimer, frame = 0, lastStep = -1, playToken = 0, busy = false, recorder = null, mic = null, monitor = null, recordChunks = [], recordAt = 0, recordTrack = null, recordPending = false, finishingRecording = false, recordTicket = 0, clipboard = null, noteClipboard = null, drag = null, commands = [], commandIndex = 0, revision = 0, restartTimer, midiAccess = null, presetFilter = "", lastMetronome = -1;
+  let inputMeterSource=null,inputMeterAnalyser=null,inputMeterFrame=0,punchRecordingEnd=null,recordingDurationLimit=null;
   let previewClipId = null, preparingClipId = null, songBeat = 0, transportScope = "song", pianoPx = 60;
   let loopNext = null, pianoRuler = null, pianoRulerTrack = null, lastRulerStep = null, resumeAfterRuler = false, instSearch = null, keyboardKind = null;
   const retiring = new Set();
@@ -109,6 +110,7 @@
       fn();
       // A manual trim stays trimmed until notes are added or extended beyond its old content.
       for(const c of project.clips)if(c.type==='midi'&&!c.repeat){const old=before.clips.find(v=>v.id===c.id);if(old){const previous=new Map(old.notes.map(n=>[n.id,n]));for(const n of c.notes){const was=previous.get(n.id);if(!was||n.start+n.duration>was.start+was.duration+1e-6)c.length=Math.max(c.length,n.start+n.duration+(Math.round(n.start*4)%2?project.swing*.25:0));}}}
+      for(const t of project.tracks)if(t.sidechain?.sourceId&&!project.tracks.some(k=>k.id===t.sidechain.sourceId))t.sidechain.sourceId="";
       fitPatterns(project);
       clearLaneOverlaps(project);
       C.validate(project);
@@ -162,7 +164,7 @@
     trackId = c.trackId;
     pasteAnchor = null;
     noteSelection.clear();
-    view=c.type === "audio" ? "piano" : c.editorView || view;
+    view=c.type === "audio" ? "piano" : c.editorView || track()?.editorView || (track()?.type==="drums"?"beat":"piano");
     render();
     if (c.type === "audio") view = "piano";
     renderPattern();
@@ -286,7 +288,7 @@
         selection.clear();
         noteSelection.clear();
         if (clipId) selection.add(clipId);
-        view=clip()?.editorView || view;
+        view=clip()?.editorView || track()?.editorView || (track()?.type==="drums"?"beat":"piano");
         render();
         if (mobile()) panel("inspector");
       };
@@ -521,7 +523,7 @@
     if (!c || c.type !== "midi") {
       $("dawBeatMaker").textContent = c ? "Audio clip selected \xB7 use Properties for trim, gain and fades." : "Select a MIDI pattern or add a track.";
       $("dawPianoGrid").replaceChildren();
-      return;
+      renderVelocityLane(c);return;
     }
     if (view === "beat") {
       const offset=(+$("dawBeatBar").value||0)*project.meter, stepSize=project.meter/(c.beatColumns||16), cells=new Map();
@@ -554,7 +556,7 @@
         $("dawBeatMaker").append(row);
       }
     } else {
-      if(mobile()&&mobileScreen!=="pattern"){pianoScrollClip=null;return}
+      if(mobile()&&mobileScreen!=="pattern"){pianoScrollClip=null;velocityHost.hidden=true;return}
       const host = $("dawPianoGrid"), roll = $("dawPianoRoll"), sameClip=pianoScrollClip===c.id, scroll = sameClip ? roll.scrollTop : 0, scrollX=roll.scrollLeft, rowHeight = pianoRowHeight();
       pianoScrollClip = c.id;
       host.replaceChildren();
@@ -571,6 +573,16 @@
         key.onclick = (e) => { if (e.detail === 0) safe(() => previewKey(pitch))(); };
         key.oncontextmenu = (e) => { e.preventDefault(); openRowMenu(e.clientX, e.clientY, pitch); };
         host.append(key);
+        const scale=$("dawScaleHighlight").value,root=+$("dawScaleRoot").value;
+        if(scale!=="off"&&t?.type!=="drums"){
+          const intervals=scale==="major"?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
+          if(intervals.includes((pitch-root+1200)%12)){const row=document.createElement("div");row.className="daw-scale-row";row.style.top=((127-pitch)*rowHeight)+"px";row.style.height=rowHeight+"px";host.append(row);key.classList.add("scale-note")}
+        }
+      }
+      if($("dawGhostNotes").checked&&t?.type!=="drums"){
+        let count=0;for(const other of project.clips){if(other.id===c.id||other.type!=="midi")continue;const ot=project.tracks.find(x=>x.id===other.trackId);if(!ot||ot.type==="drums"||ot.muted)continue;
+          for(const n of C.clipEvents(project,other,c.start,c.start+editorSpan(c))){if(count++>=1500)break;const ghost=document.createElement("span");ghost.className="daw-note-ghost";ghost.style.left=56+(n.start-c.start)*pianoPx+"px";ghost.style.top=(127-C.clamp(n.pitch+ot.transpose-t.transpose,0,127))*rowHeight+1+"px";ghost.style.width=Math.max(4,n.duration*pianoPx)+"px";ghost.style.height=Math.max(4,rowHeight-2)+"px";host.append(ghost)}if(count>=1500)break;
+        }
       }
       for (const n of c.notes) {
         if (n.start >= editorSpan(c)) continue;
@@ -623,19 +635,32 @@
       roll.scrollLeft=scrollX||0;
       roll.scrollTop = sameClip ? scroll : Math.max(0,(127-center)*rowHeight-(roll.clientHeight||150)/2+rowHeight/2);
     }
+    renderVelocityLane(c);
     beatHost.scrollLeft=savedScroll.left||0;beatHost.scrollTop=savedScroll.top||0;
   }
+  const velocityHost=$("dawVelocityLane");
+  function renderVelocityLane(c){
+    velocityHost.hidden=view!=="piano"||c?.type!=="midi"||!$("dawVelocityVisible").checked;
+    if(velocityHost.hidden)return;
+    const grid=document.createElement("div");grid.className="daw-velocity-grid";grid.style.width=56+editorSpan(c)*pianoPx+"px";
+    for(const n of c.notes){if(n.start>=editorSpan(c))continue;const slider=document.createElement("input");Object.assign(slider,{type:"range",min:1,max:127,step:1,value:n.velocity});slider.className="daw-velocity-bar"+(noteSelection.has(n.id)?" selected":"");slider.style.left=56+n.start*pianoPx+"px";slider.style.setProperty("--velocity",n.velocity/127*100+"%");slider.setAttribute("aria-label","MIDI "+n.pitch+" at beat "+(n.start+1)+" velocity");slider.title="Velocity "+n.velocity+" · MIDI "+n.pitch;slider.oninput=()=>{slider.style.setProperty("--velocity",+slider.value/127*100+"%");slider.title="Velocity "+slider.value};slider.onchange=safe(()=>edit(()=>n.velocity=+slider.value));grid.append(slider)}
+    velocityHost.replaceChildren(grid);velocityHost.scrollLeft=$("dawPianoRoll").scrollLeft;
+  }
+  $("dawPianoRoll").addEventListener("scroll",()=>{velocityHost.scrollLeft=$("dawPianoRoll").scrollLeft},{passive:true});
+  velocityHost.addEventListener("scroll",()=>{$("dawPianoRoll").scrollLeft=velocityHost.scrollLeft},{passive:true});
+  for(const id of ["dawVelocityVisible","dawScaleHighlight","dawScaleRoot","dawGhostNotes"])$(id).onchange=renderPattern;
+  $("dawBuildChord").onclick=safe(()=>{const c=clip(),t=track();if(c?.type!=="midi"||t?.type==="drums")throw Error("Select pitched MIDI notes first.");const roots=c.notes.filter(n=>noteSelection.has(n.id));if(!roots.length)throw Error("Select one or more root notes in the piano roll.");const intervals={major:[4,7],minor:[3,7],dim:[3,6],sus2:[2,7],sus4:[5,7],dominant7:[4,7,10],major7:[4,7,11],minor7:[3,7,10]}[$("dawChordType").value];edit(()=>{for(const root of roots)for(const step of intervals){const pitch=root.pitch+step;if(pitch>127||c.notes.some(n=>n.pitch===pitch&&Math.abs(n.start-root.start)<1e-6))continue;const note={...root,id:C.id(),pitch};c.notes.push(note);noteSelection.add(note.id)}});status("Chord tones added to selected roots.")});
   const pitchName = pitch => ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][pitch%12]+(Math.floor(pitch/12)-1);
   function setEditorMode(mode, remember=true) {
     if(!["beat","piano"].includes(mode)) return;
     view=mode;
-    if(remember && clip()?.type === "midi") {clip().editorView=mode;touch();}
+    if(remember && clip()?.type === "midi") {clip().editorView=mode;if(track())track().editorView=mode;touch();}
     transportScope="clip";
     renderPattern(); durationLabel();
   }
-  async function chooseInstrumentEditor() {
+  async function chooseInstrumentEditor(type) {
     if(recorder || recordPending) throw Error("Stop recording before adding an instrument.");
-    return view === "piano" ? "piano" : "beat";
+    return /drum|kit/i.test(type||"") ? "beat" : "piano";
   }
   function selectTrackPattern(t, mode) {
     trackId=t.id;
@@ -664,7 +689,7 @@
     edit(()=>{c.beatRows=[...beatPitches(c,track()),pitch].sort((a,b)=>a-b)});
   });
   $('dawClipRepeat').onchange=safe(()=>{const c=clip();if(c?.type!=='midi')return;edit(()=>{c.repeat=$('dawClipRepeat').checked;if(c.repeat){c.loopBar=+$('dawBeatBar').value||0;c.repeatPeriod=project.meter;}},true);});
-  $('dawBeatColumns').onchange=safe(()=>{const c=clip(),count=+$('dawBeatColumns').value;if(c?.type!=='midi')return;if(!Number.isInteger(count)||count<1||count>128)throw Error('Beats must be a whole number from 1 to 128. Existing notes keep their timing.');edit(()=>{c.beatColumns=count});});
+  $('dawBeatColumns').onchange=safe(()=>{const c=clip(),count=+$('dawBeatColumns').value;if(c?.type!=='midi')return;if(!Number.isInteger(count)||count<1||count>128)throw Error('Steps must be a whole number from 1 to 128. Existing notes keep their timing.');edit(()=>{c.beatColumns=count});});
   function pitchOptions(){return {root:+$('dawPitchRoot').value,scale:$('dawPitchScale').value,strength:+$('dawPitchStrength').value/100,retune:+$('dawPitchRetune').value,confidence:+$('dawPitchConfidence').value}}
   function renderPresets() {
     const host = $("dawPresets"), q = $("dawPresetSearch").value.toLowerCase(), family = $("dawPresetFamily").value;
@@ -703,7 +728,8 @@
       $("dawNoteLength").value = n.duration;
     }
     for(const key of ["gate","threshold","attack","hold","release","suppression","noiseFloor"]){const input=$("dawCleanup_"+key);if(input){const v=AudioCleanup.settings(t?.cleanup)[key];if(input.type==="checkbox")input.checked=v;else input.value=v}}
-    syncInstrumentSelect(t);syncPitchReadout(t);syncWaveButton(t);syncKeyboardKind();
+    $("dawArmTrack").disabled=t?.type!=="audio";$("dawArmTrack").checked=!!t?.recordArmed;
+    syncInstrumentSelect(t);syncPitchReadout(t);syncWaveButton(t);syncKeyboardKind();syncAdvanced(t);
     renderAutomation();
   }
   function renderAutomation() {
@@ -765,7 +791,7 @@
     noteSelection.clear();
     if (type !== "audio") {
       const c = C.clip(t, Math.max(0, C.snap(beat, project.meter)));
-      c.editorLength=c.length;c.editorView=t.editorView || view;c.length=4;
+      c.editorLength=c.length;c.editorView=t.editorView || (type==="drums"?"beat":"piano");c.length=4;
       c.start=P.freeStart(project.clips,c.trackId,c.start,c.length,[],"length",4096);
       project.clips.push(c);
       clipId = c.id;
@@ -779,7 +805,7 @@
     if (t.type === "audio") throw Error("Import or record audio onto this track.");
     edit(() => {
       const c = C.clip(t, Math.max(0, C.snap(start, gridStep())));
-      c.editorLength=c.length;c.editorView=t.editorView || view;c.length=4;
+      c.editorLength=c.length;c.editorView=t.editorView || (type==="drums"?"beat":"piano");c.length=4;
       c.start=P.freeStart(project.clips,c.trackId,c.start,c.length,[],"length",4096);
       project.clips.push(c);
       clipId = c.id;
@@ -930,7 +956,7 @@
     disposeLive();
     const loopBarPreview = selected?.type === "midi" && !!selected.repeat, loopSpan = selected ? Math.min(project.meter, previewLength(selected)) : 0;
     let from = selected ? selected.start + (loopBarPreview ? (clipCursors.get(selected.id)||0) % loopSpan : Math.min(clipCursors.get(selected.id)||0,previewLength(selected))) : beat;
-    let to = selected ? selected.start + (loopBarPreview ? loopSpan : previewLength(selected)) : recorder ? 4096 : project.loop ? project.loopEnd : C.end(project);
+    let to = selected ? selected.start + (loopBarPreview ? loopSpan : previewLength(selected)) : recorder ? (punchRecordingEnd??4096) : project.loop ? project.loopEnd : C.end(project);
     const loopRange = loopBarPreview ? [selected.start, to] : !selected && !recorder && project.loop ? [project.loopStart, project.loopEnd] : null;
     if (selected && resumeAt !== null && resumeAt >= from && resumeAt < to) from = resumeAt;
     if (!selected && !recorder && project.loop && (from < project.loopStart || from >= to)) from = project.loopStart;
@@ -1064,12 +1090,21 @@
     $("dawPianoZoomValue").textContent=Math.round(pianoPx/60*100)+"%";
     renderPattern(); roll.scrollLeft=Math.max(0,56+center*pianoPx-roll.clientWidth/2); durationLabel();
   };
+  function stopInputMeter(){
+    cancelAnimationFrame(inputMeterFrame);inputMeterSource?.disconnect();inputMeterAnalyser?.disconnect();inputMeterSource=inputMeterAnalyser=null;
+    if($("dawInputLevel")){$("dawInputLevel").value=0;$("dawInputPeak").textContent="−∞ dBFS"}
+  }
+  function startInputMeter(audio,stream){
+    stopInputMeter();if(!audio.createMediaStreamSource)return;inputMeterSource=audio.createMediaStreamSource(stream);inputMeterAnalyser=audio.createAnalyser();inputMeterAnalyser.fftSize=1024;inputMeterSource.connect(inputMeterAnalyser);
+    const data=new Float32Array(1024),draw=()=>{if(!inputMeterAnalyser)return;inputMeterAnalyser.getFloatTimeDomainData(data);let peak=0;for(const v of data)peak=Math.max(peak,Math.abs(v));const dB=peak?20*Math.log10(peak):-Infinity;$("dawInputLevel").value=Math.max(0,Math.min(60,dB+60));$("dawInputPeak").textContent=peak?dB.toFixed(1)+" dBFS":"−∞ dBFS";inputMeterFrame=requestAnimationFrame(draw)};draw();
+  }
   async function stopRecording() {
     if (!recorder) return;
     const r = recorder;
     finishingRecording = true;
     recorder = null;
     r.stop();
+    stopInputMeter();punchRecordingEnd=null;
     pause();
     $("dawRecord").setAttribute("aria-pressed", "false");
     $("dawRecord").textContent = "\u25CF Record audio";
@@ -1082,6 +1117,7 @@
   function cancelCountIn() {
     recordTicket++;
     recordPending = false;
+    stopInputMeter();punchRecordingEnd=recordingDurationLimit=null;
     mic?.getTracks().forEach((t) => t.stop());
     mic = null;
     $("dawRecord").textContent = "\u25CF Record audio";
@@ -1109,7 +1145,7 @@
         stream.getTracks().forEach((t2) => t2.stop());
         return;
       }
-      mic = stream;
+      mic = stream;startInputMeter(audio,stream);
       if ($("dawCountIn").checked) {
         status("Count-in\u2026");
         for (let b = 0; b < project.meter; b++) clickSound(audio.currentTime + b * 60 / project.tempo, b === 0);
@@ -1117,10 +1153,13 @@
       }
       if (ticket !== recordTicket) return;
       recordPending = false;
-      let t = track();
-      if (t?.type !== "audio") edit(() => {
-        t = addTrackInternal("audio");
+      let t = project.tracks.find(t=>t.type==="audio"&&t.recordArmed)||track();
+      if ($("dawNewTake").checked || t?.type !== "audio" || ($("dawPunch").checked && project.clips.some(c=>c.trackId===t.id&&c.start<project.loopEnd&&c.start+c.length>project.loopStart))) edit(() => {
+        const source=t;t=addTrackInternal("audio");if($("dawNewTake").checked)t.name=((source?.name||"Recording")+" · take "+project.tracks.filter(x=>x.type==="audio").length).slice(0,150);
       });
+      const punch=$("dawPunch").checked;
+      if(punch){beat=project.loopStart;punchRecordingEnd=project.loopEnd;recordingDurationLimit=(project.loopEnd-project.loopStart)*60/project.tempo;}
+      else punchRecordingEnd=recordingDurationLimit=null;
       recordTrack = t.id;
       recordAt = beat - (+$("dawRecordOffset").value || 0) * project.tempo / 6e4;
       recordChunks = [];
@@ -1138,7 +1177,7 @@
         } catch (e) {
           status(e.message, true);
         } finally {
-          finishingRecording = false;
+          finishingRecording = false;recordingDurationLimit=null;
         }
       };
       if ($("dawMonitor").checked) {
@@ -1158,7 +1197,7 @@
       }
       recorder = null;
       monitor?.disconnect();
-      monitor = null;
+      monitor = null;stopInputMeter();punchRecordingEnd=recordingDurationLimit=null;
       mic?.getTracks().forEach((t) => t.stop());
       mic = null;
       pause();
@@ -1201,6 +1240,7 @@
           trackId = t.id;
           const c = { id: C.id(), type: "audio", assetId: a.id, trackId: t.id, name: a.name, start: Math.max(0, at), length: a.buffer.duration * project.tempo / 60, offset: 0, gain: 1, fadeIn: 0, fadeOut: 0 };
           if(a.original)c.originalAssetId=a.original.id;
+          if(recording&&recordingDurationLimit!==null)c.length=Math.min(c.length,recordingDurationLimit*project.tempo/60);
           c.start=P.freeStart(project.clips,t.id,c.start,c.length,[],"length",4096);
           project.clips.push(c);
           clipId = c.id;
@@ -1266,7 +1306,7 @@
       for (const [id, a] of ready) assets.set(id, a);
       trackId = project.tracks[0]?.id;
       clipId = project.clips[0]?.id;
-      view=clip()?.editorView || "beat";
+      view=clip()?.editorView || track()?.editorView || (track()?.type==="drums"?"beat":"piano");
       beat = 0;
       selection.clear();
       noteSelection.clear();
@@ -1293,27 +1333,47 @@
     download(JSON.stringify(data), filename() + ".dinnerdaw", "application/json");
     status("Project and all source media downloaded.");
   }
-  async function renderAudio(trackOnly = null, shared = false) {
+  // Include a sidechain key in isolated wet renders, but send its audio
+  // only to the detector port. This retains the original ducking without
+  // contaminating individual stems with the key track's audible mix.
+  function isolateTrack(p,id,dry=false){
+    const selected=p.tracks.find(t=>t.id===id);if(!selected)throw Error("The source track is missing.");
+    const soloed=p.tracks.some(t=>t.solo),key=!dry&&p.tracks.find(t=>t.id===selected.sidechain?.sourceId&&!t.muted&&(!soloed||t.solo));
+    selected.muted=false;selected.solo=false;if(key){key.solo=false;key.muted=false}
+    p.tracks=key?[selected,key]:[selected];p.clips=p.clips.filter(c=>p.tracks.some(t=>t.id===c.trackId));
+    return {selected,detectorOnly:key?[key.id]:[]};
+  }
+  async function renderAudio(trackOnly = null, shared = false, analysisOnly = false) {
     if (recorder) throw Error("Finish recording before export.");
     pause();
     const p = clone(project);
-    if (trackOnly) {
-      p.tracks.forEach((t) => {
-        t.muted = t.id !== trackOnly;
-        t.solo = false;
-      });
-    }
-    const from = $("dawExportRange").value === "loop" ? p.loopStart : 0, to = $("dawExportRange").value === "loop" ? p.loopEnd : C.end(p), tail = C.clamp(+$("dawTail").value || 0, 0, 10), rate = +$("dawSampleRate").value, seconds = (to - from) * 60 / p.tempo + tail, frames = Math.ceil(seconds * rate);
+    const songEnd=C.end(p),detectorOnly=trackOnly?isolateTrack(p,trackOnly).detectorOnly:[];
+    const from = $("dawExportRange").value === "loop" ? p.loopStart : 0, to = $("dawExportRange").value === "loop" ? p.loopEnd : songEnd, tail = C.clamp(+$("dawTail").value || 0, 0, 10), rate = +$("dawSampleRate").value, seconds = (to - from) * 60 / p.tempo + tail, frames = Math.ceil(seconds * rate);
     if (frames * 8 > 268435456) throw Error("This render exceeds the 256 MB buffer budget. Choose a shorter range or lower sample rate.");
     E.assertPlugins(p);
+    if(p.tracks.some(t=>t.plugins.some(s=>!s.bypass)) && !("audioWorklet" in OfflineAudioContext.prototype))throw Error("This browser cannot render active WAM plug-ins offline. Bypass effects in Plugins, or record the effected signal externally first.");
     busy = true;
     $("dawExportStatus").textContent = "Rendering locally\u2026";
     try {
-      const offline = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, frames, rate), g = await E.graph(offline, p, assets, from, to, offline.destination, 0);
+      const offline = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, frames, rate), g = await E.graph(offline, p, assets, from, to, offline.destination, 0,{detectorOnly});
       try {
         g.pump(to);
         await new Promise((r) => setTimeout(r, 0));
         const buffer = await offline.startRendering(), name = filename() + (trackOnly ? " - " + project.tracks.find((t) => t.id === trackOnly).name.replace(/[^\p{L}\p{N} _-]/gu, "") : "");
+        let loudnessText="";
+        if(!trackOnly&&!shared&&(analysisOnly||$("dawNormalize").checked)){
+          const report=await C.loudness(buffer,f=>$("dawExportStatus").textContent="Analyzing final PCM · "+Math.round(f*100)+"%");
+          const fmt=n=>Number.isFinite(n)?n.toFixed(1):"n/a";
+          loudnessText="Integrated "+fmt(report.lufs)+" LUFS (K-weighted, gated) · Sample peak "+fmt(report.samplePeak)+" dBFS · 4× estimated true peak "+fmt(report.truePeakEstimate)+" dBTP · RMS "+fmt(report.rms)+" dBFS.";
+          $("dawLoudnessReport").textContent=loudnessText;
+          if(analysisOnly){$("dawExportStatus").textContent="Analysis complete · no file downloaded.";return report}
+          const normal=C.normalizationGain(report,+$("dawLoudnessTarget").value,+$("dawPeakCeiling").value);
+          if(normal.available){
+            for(let ch=0;ch<buffer.numberOfChannels;ch++){const data=buffer.getChannelData(ch);for(let i=0;i<data.length;i++)data[i]*=normal.gain}
+            loudnessText+=" Applied "+(normal.db>=0?"+":"")+normal.db.toFixed(1)+" dB · estimated integrated "+fmt(normal.integrated)+" LUFS"+(normal.limited?" (peak ceiling limited; target not fully reached).":".");
+          }else loudnessText+=" No gated loudness available; exported without gain adjustment.";
+          $("dawLoudnessReport").textContent=loudnessText;
+        }
         const format = $("dawExportFormat").value, wave = C.wav(buffer, +$("dawBitDepth").value);
         if(shared)return new File([wave],name+".wav",{type:"audio/wav"});
         download(format === "mp3" ? await window.LocalAudioEncode.mp3(wave, +$("dawMp3Bitrate").value, (m) => $("dawExportStatus").textContent = m) : wave, name + "." + format, format === "mp3" ? "audio/mpeg" : "audio/wav");
@@ -1325,6 +1385,27 @@
     } catch(e){$("dawExportStatus").textContent="Export failed: "+e.message;throw e;} finally {
       busy = false;
     }
+  }
+  async function bounceTrack(trackIdToBounce){
+    if(busy||recorder||recordPending)throw Error("Stop recording or rendering first.");
+    const original=project.tracks.find(t=>t.id===trackIdToBounce),clips=project.clips.filter(c=>c.trackId===trackIdToBounce);
+    if(!original||!clips.length)throw Error("Track has no material to bounce.");
+    if(project.tracks.length>=32)throw Error("Remove an unused track before bouncing.");
+    const from=0,to=Math.max(...clips.map(c=>c.start+c.length)),rate=48000,tail=3,seconds=(to-from)*60/project.tempo+tail,frames=Math.ceil(seconds*rate);
+    if(frames*8+[...assets.values()].reduce((n,a)=>n+a.buffer.length*a.buffer.numberOfChannels*4,0)>268435456)throw Error("Bounce exceeds your 256 MB decoded audio budget.");
+    if(seconds*project.tempo/60>4096)throw Error("Track and effect tail exceed the arrangement limit.");
+    pause();busy=true;
+    try{
+      const p=clone(project),{detectorOnly}=isolateTrack(p,original.id);p.master=1;
+      E.assertPlugins(p);
+      status("Bouncing "+original.name+" locally…");
+      const offline=new OfflineAudioContext(2,frames,rate),g=await E.graph(offline,p,assets,from,to,offline.destination,0,{bypassMaster:true,detectorOnly});
+      let buffer;try{g.pump(to);buffer=await offline.startRendering()}finally{g.dispose()}
+      const id=C.id(),name=(original.name+" · bounced").slice(0,130),wav=C.wav(buffer,32);
+      assets.set(id,{id,name,buffer,wav});
+      try{edit(()=>{const next=addTrackInternal("audio");next.name=name;next.gain=1;next.pan=0;next.solo=original.solo;original.solo=false;original.muted=true;const c={id:C.id(),type:"audio",assetId:id,trackId:next.id,name,start:0,length:frames/rate*project.tempo/60,offset:0,gain:1,fadeIn:0,fadeOut:0};project.clips.push(c);trackId=next.id;clipId=c.id;selection.clear();selection.add(c.id)},true)}catch(e){assets.delete(id);throw e}
+      status("Bounced to a new audio track. Original kept muted; Undo restores it.");
+    }finally{busy=false}
   }
   function copy(cut = false) {
     const c = clip();
@@ -1395,7 +1476,7 @@
       clipId = null;
     });
   }
-  const recordSettingIds=['dawRecordAlong','dawCaptureSuppression','dawPitchEnabled','dawPitchRoot','dawPitchScale','dawPitchStrength','dawPitchRetune','dawPitchConfidence'];
+  const recordSettingIds=['dawPunch','dawNewTake','dawRecordAlong','dawCaptureSuppression','dawPitchEnabled','dawPitchRoot','dawPitchScale','dawPitchStrength','dawPitchRetune','dawPitchConfidence'];
   function syncRecordingOptions(){for(const id of recordSettingIds){const input=$(id),v=project.recordingOptions?.[id];if(input.type==='checkbox')input.checked=v===undefined?id==='dawRecordAlong':!!v;else if(input.tagName==='SELECT'){const value=v??input.querySelector('option').value;if([...input.options].some(o=>o.value===String(value)))input.value=value}else input.value=Number.isFinite(+v)&&v!==undefined?C.clamp(+v,+input.min,+input.max):input.getAttribute('value')}}
   for(const id of recordSettingIds)$(id).onchange=()=>{project.recordingOptions=Object.fromEntries(recordSettingIds.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));touch()};
   $('dawPitchCancel').onclick=()=>PitchCorrection.cancel();
@@ -1420,6 +1501,40 @@
     l.append(input);
     $("dawEffects").append(l);
   }
+  // Advanced sound-shaping is opt-in so legacy projects keep their exact timbre.
+  const envelopeDefaults={enabled:false,attack:.01,decay:.15,sustain:.65,release:.2};
+  const sidechainDefaults={sourceId:"",threshold:-24,ratio:4,attack:.01,release:.18,mix:1};
+  const advancedFX=[["lowHz","Low shelf frequency (Hz)",20,20000,1,180],["midHz","Mid frequency (Hz)",20,20000,1,1000],["midQ","Mid bandwidth (Q)",.1,20,.1,.7],["highHz","High shelf frequency (Hz)",20,20000,1,4500],["compThreshold","Compressor threshold (dB)",-100,0,.1,-24],["compRatio","Compressor ratio",1,20,.1,4],["compAttack","Compressor attack (s)",.001,1,.001,.003],["compRelease","Compressor release (s)",.01,1,.01,.25]];
+  const envelopeBox=document.createElement("details");envelopeBox.innerHTML="<summary>ADSR envelope</summary><p class='hint'>Override the built-in envelope for instruments and samplers. Drum presets keep their original envelopes.</p>";
+  const enableEnvelope=document.createElement("input");enableEnvelope.type="checkbox";enableEnvelope.id="dawEnvelopeEnabled";const envLabel=document.createElement("label");envLabel.textContent="Custom envelope";envLabel.append(enableEnvelope);envelopeBox.append(envLabel);
+  enableEnvelope.onchange=safe(()=>edit(()=>{if(track()){track().envelope={...envelopeDefaults,...track().envelope,enabled:enableEnvelope.checked}}},true));
+  for(const [k,lo,hi,step] of [["attack",0,5,.01],["decay",0,5,.01],["sustain",0,1,.01],["release",.001,4,.01]]){
+    const l=document.createElement("label");l.textContent=k[0].toUpperCase()+k.slice(1)+(k==="sustain"?" (0–1)":" (s)");const input=document.createElement("input");input.id="dawEnv_"+k;Object.assign(input,{type:"number",min:lo,max:hi,step});input.onchange=safe(()=>edit(()=>{if(track())track().envelope={...envelopeDefaults,...track().envelope,[k]:C.clamp(+input.value,lo,hi)}},true));l.append(input);envelopeBox.append(l);
+  }
+  $("dawRelease").closest("label").after(envelopeBox);
+  const fxBox=document.createElement("details");fxBox.innerHTML="<summary>Advanced EQ & compressor</summary><p class='hint'>Set the band frequencies and mid Q. Set Compression above zero to activate the compressor. Untouched settings keep the original preset behavior.</p>";
+  for(const [key,label,min,max,step,def] of advancedFX){const l=document.createElement("label");l.textContent=label;const input=document.createElement("input");Object.assign(input,{type:"number",id:"dawAdvFX_"+key,min,max,step,placeholder:String(def)});input.onchange=safe(()=>edit(()=>{if(track()){if(input.value==="")delete track().fx[key];else track().fx[key]=C.clamp(+input.value,min,max)}},true));l.append(input);fxBox.append(l)}
+  const duckBox=document.createElement("details");duckBox.innerHTML='<summary>Sidechain compressor</summary><p class="hint">Reduce this track when another track plays. Choose a detector track (pre-effects, pre-fader; muted/solo exclusions apply). Requires AudioWorklet. Full mix and wet stem export preserve the detector. Selected-clip preview and dry export omit external detectors.</p><label>Detector track<select id="dawSidechainSource" aria-label="Sidechain detector track"></select></label>';
+  const duckSource=duckBox.querySelector("select");duckSource.onchange=safe(()=>edit(()=>{if(track())track().sidechain={...sidechainDefaults,...track().sidechain,sourceId:duckSource.value}},true));
+  for(const [key,label,min,max,step] of [["threshold","Threshold (dB)",-60,0,1],["ratio","Ratio",1,20,.1],["attack","Attack (s)",.001,1,.001],["release","Release (s)",.01,2,.01],["mix","Compression mix",0,1,.01]]){const l=document.createElement("label");l.textContent=label;const n=document.createElement("input");Object.assign(n,{id:"dawSidechain_"+key,type:"number",min,max,step});n.onchange=safe(()=>edit(()=>{if(track())track().sidechain={...sidechainDefaults,...track().sidechain,[key]:C.clamp(+n.value,min,max)}},true));l.append(n);duckBox.append(l)}
+  $("dawEffects").append(duckBox);
+  const eqPlot=document.createElementNS("http://www.w3.org/2000/svg","svg");eqPlot.setAttribute("viewBox","0 0 240 112");eqPlot.setAttribute("role","img");eqPlot.setAttribute("aria-label","Three-band parametric equalizer response from 20 Hz to 20 kHz in decibels");eqPlot.classList.add("daw-eq-plot");fxBox.insertBefore(eqPlot,fxBox.children[2]||null);
+  let eqPlotContext=null;
+  function drawEQ(t){eqPlot.replaceChildren();if(!t)return;try{eqPlotContext??=new OfflineAudioContext(1,1,48000);const f=t.fx,frequencies=new Float32Array(128),magnitude=new Float32Array(128),phase=new Float32Array(128),dbs=new Float32Array(128);for(let i=0;i<128;i++)frequencies[i]=20*Math.pow(1000,i/127);
+    for(const [kind,hz,gain,Q] of [["lowshelf",f.lowHz??180,f.low,.7],["peaking",f.midHz??1000,f.mid,f.midQ??.7],["highshelf",f.highHz??4500,f.high,.7]]){const filter=eqPlotContext.createBiquadFilter();filter.type=kind;filter.frequency.value=hz;filter.gain.value=gain;filter.Q.value=Q;filter.getFrequencyResponse(frequencies,magnitude,phase);for(let i=0;i<128;i++)dbs[i]+=20*Math.log10(Math.max(1e-8,magnitude[i]));filter.disconnect()}
+    const make=(tag,attrs,text)=>{const el=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);if(text)el.textContent=text;eqPlot.append(el);return el};
+    for(const v of [-24,0,24]){const y=45-v*1.5;make("line",{x1:22,x2:234,y1:y,y2:y,stroke:"currentColor","stroke-opacity":.15});make("text",{x:1,y:y+3,fill:"currentColor","font-size":9},String(v))}
+    for(const [hz,label] of [[20,"20"],[200,"200"],[2000,"2k"],[20000,"20k"]]){const x=22+212*Math.log10(hz/20)/3;make("text",{x,y:98,fill:"currentColor","font-size":9,"text-anchor":hz===20?"start":hz===20000?"end":"middle"},label)}
+    make("path",{fill:"none",stroke:"var(--green)","stroke-width":2,d:Array.from(dbs,(v,i)=>(i?"L":"M")+(22+212*i/127).toFixed(2)+" "+(45-C.clamp(v,-28,28)*1.5).toFixed(2)).join(" ")});
+  }catch{eqPlot.setAttribute("aria-label","EQ response display not available in this browser")}}
+  $("dawEffects").append(fxBox);
+  function syncAdvanced(t){
+    duckSource.replaceChildren();for(const [id,name] of [["","Off"],...project.tracks.filter(k=>k.id!==t?.id).map(k=>[k.id,k.name])]){const opt=document.createElement("option");opt.value=id;opt.textContent=name;duckSource.append(opt)}duckSource.value=t?.sidechain?.sourceId||"";duckSource.disabled=!t;
+    for(const key of ["threshold","ratio","attack","release","mix"]){const n=$("dawSidechain_"+key);n.value=t?.sidechain?.[key]??sidechainDefaults[key];n.disabled=!t?.sidechain?.sourceId}
+    enableEnvelope.checked=!!t?.envelope?.enabled;enableEnvelope.disabled=!t||["drums","audio"].includes(t.type);for(const k of ["attack","decay","sustain","release"]){$("dawEnv_"+k).value=t?.envelope?.[k]??envelopeDefaults[k];$("dawEnv_"+k).disabled=enableEnvelope.disabled||!enableEnvelope.checked}for(const [key] of advancedFX)$("dawAdvFX_"+key).value=t?.fx?.[key]??"";drawEQ(t)}
+  const workspaceFocus=$("dawWorkspaceFocus");
+  workspaceFocus.onchange=()=>{document.body.dataset.dawWorkspace=workspaceFocus.value;if(workspaceFocus.value==="compose"&&!clip()){status("Select a pattern before opening Compose.");workspaceFocus.value="both";document.body.dataset.dawWorkspace="both";return}requestAnimationFrame(()=>{renderPattern();durationLabel()})};
+  $("dawArmTrack").onchange=safe(()=>edit(()=>{if(track()?.type!=="audio")return;for(const t of project.tracks)t.recordArmed=t===track()&&$("dawArmTrack").checked},true));
   on("dawPlay",()=>mobile()?play():transportPlay());
   on("dawStop", async () => {
     if (recordPending) cancelCountIn();
@@ -1491,7 +1606,7 @@
   const phoneControls=[
     ["dawMobileSessionFields",["dawRecordAlong","dawMidiRecord","dawMasterSlider","dawTempo","dawMeter","dawVibe","dawLoop","dawMetro","dawSessionSettings"]],
     ["dawMobileArrangeFields",["dawBoxSelect","dawSplit","dawCopy","dawCut","dawPaste","dawDuplicate","dawDelete","dawSnap","dawGrid","dawTrackZoom","dawZoom","dawZoomOut","dawZoomIn","dawZoomFit"]],
-    ["dawMobilePatternFields",["dawBeatRows","dawLoopBarHint","dawBeatColumns","dawBeatZoom","dawBeatWidth","dawNoteBox","dawNoteDuplicate","dawNoteDelete","dawBarDuplicate","dawBarFill","dawPianoHeight","dawPatternSeek","dawPianoZoom","dawPatternLength","dawQuantize","dawHumanize","dawTransposeDown","dawTransposeUp","dawSelectNotes","dawClearNotes","dawKeyVelocity","dawInspectorButton"]]
+    ["dawMobilePatternFields",["dawBeatRows","dawLoopBarHint","dawBeatColumns","dawBeatZoom","dawBeatWidth","dawNoteBox","dawNoteDuplicate","dawNoteDelete","dawBarDuplicate","dawBarFill","dawPianoHeight","dawPatternSeek","dawPianoZoom","dawPatternLength","dawQuantize","dawQuantizeStrength","dawScaleRoot","dawScaleHighlight","dawVelocityVisible","dawGhostNotes","dawChordType","dawBuildChord","dawHumanize","dawTransposeDown","dawTransposeUp","dawSelectNotes","dawClearNotes","dawKeyVelocity","dawInspectorButton"]]
   ].map(([target,ids])=>[$(target),ids.map(id=>{
     const control=$(id),node=control.closest("label")||control,home=document.createComment(id);
     node.before(home);
@@ -1573,6 +1688,9 @@
   });
   on("dawSave", backup);
   on("dawBackupExport", backup);
+  const mastering=document.createElement("details");mastering.className="daw-mastering-controls";mastering.innerHTML='<summary>Mastering & delivery loudness</summary><p class="hint">Measure the selected export range locally. Normalization is optional, applied only to the stereo mix export (not stems or project media). The 4× interpolated peak is an estimate, not certified true-peak compliance. MP3 encoding may introduce additional peaks.</p><label><input id="dawNormalize" type="checkbox"> Normalize stereo mix on export</label><label>Target integrated LUFS <input id="dawLoudnessTarget" aria-label="Target integrated LUFS" type="number" min="-36" max="-5" step=".1" value="-14"></label><label>Estimated peak ceiling (dBTP) <input id="dawPeakCeiling" aria-label="Estimated peak ceiling" type="number" min="-12" max="0" step=".1" value="-1"></label><button id="dawAnalyzeLoudness" type="button">Analyze mix (no download)</button><p id="dawLoudnessReport" role="status" aria-live="polite"></p>';
+  $("dawRender").before(mastering);
+  on("dawAnalyzeLoudness",()=>renderAudio(null,false,true));
   on("dawExport", () => {
     $("dawExportStatus").textContent = "";
     $("dawExportDialog").showModal();
@@ -1582,16 +1700,44 @@
   on("dawStems", () => {
     const host = $("dawExportStatus");
     host.replaceChildren();
-    host.textContent = "Render one stem at a time:";
+    const label=document.createElement("label");label.textContent="Stem processing ";
+    const mode=document.createElement("select");mode.setAttribute("aria-label","Stem processing");
+    for(const [v,label] of [["wet","Wet · as mixed"],["dry","Dry · no track or bus effects"]]){const o=document.createElement("option");o.value=v;o.textContent=label;mode.append(o)}
+    label.append(mode);host.append(label);
+    const hint=document.createElement("p");hint.textContent="Every stem uses the same selected song range, sample rate and tail. ZIP contains WAV files. Wet stems include track and bus processing; nonlinear shared effects may differ from the full mix. Sidechain detector tracks are included silently.";host.append(hint);
+    const all=document.createElement("button");all.textContent="Download all stems (ZIP)";all.onclick=safe(()=>exportStems(mode.value));host.append(all);
     for (const t of project.tracks) {
       const b = document.createElement("button");
       b.textContent = "Export · " + t.name;
-      b.style.display = "block";
-      b.style.marginTop = "8px";
+      b.style.display = "block"; b.style.marginTop = "8px";
       b.onclick = safe(() => renderAudio(t.id));
       host.append(b);
     }
   });
+  async function exportStems(mode){
+    if(recorder||recordPending)throw Error("Finish recording before export.");
+    if(!window.JSZip)throw Error("The bundled ZIP module is unavailable.");
+    pause();const source=clone(project);
+    const from=$("dawExportRange").value==="loop"?source.loopStart:0,to=$("dawExportRange").value==="loop"?source.loopEnd:C.end(source),tail=C.clamp(+$("dawTail").value||0,0,10),rate=+$("dawSampleRate").value,depth=+$("dawBitDepth").value;
+    const frames=Math.ceil(((to-from)*60/source.tempo+tail)*rate);
+    if(frames*8>268435456||frames*2*(depth/8)*source.tracks.length>268435456)throw Error("Stem ZIP exceeds the 256 MB audio budget. Use a shorter loop range or lower sample rate.");
+    if(!source.tracks.length)throw Error("Add a track first.");
+    E.assertPlugins(source);busy=true;
+    const zip=new window.JSZip(),host=$("dawExportStatus");
+    try{
+      for(let i=0;i<source.tracks.length;i++){
+        const p=clone(source),id=p.tracks[i].id,{selected,detectorOnly}=isolateTrack(p,id,mode==="dry");
+        if(mode==="dry"){selected.fx=C.track().fx;selected.cleanup=undefined;delete selected.sidechain;selected.plugins=selected.plugins.filter(s=>s.type==="instrument");selected.bus="";selected.sends={};selected.gain=1;selected.pan=0;selected.automation={gain:[],pan:[],lowpass:[]};p.master=1;p.buses=[]}
+        host.textContent="Rendering stem "+(i+1)+" of "+source.tracks.length+" · "+selected.name;
+        const offline=new OfflineAudioContext(2,frames,rate);
+        const g=await E.graph(offline,p,assets,from,to,offline.destination,0,{bypassMaster:mode==="dry",detectorOnly});
+        try{g.pump(to);const buffer=await offline.startRendering();const wave=C.wav(buffer,depth),name=selected.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"Track";zip.file(String(i+1).padStart(2,"0")+" - "+name+".wav",wave)}
+        finally{g.dispose()}
+      }
+      host.textContent="Packing aligned stems…";const result=await zip.generateAsync({type:"blob",compression:"STORE"});download(result,filename()+" - "+mode+" stems.zip","application/zip");host.textContent="ZIP downloaded · "+source.tracks.length+" aligned WAV stems · "+(frames/rate).toFixed(3)+" s each";status("Stems exported.");
+    }catch(e){host.textContent="Stem export failed: "+e.message;throw e}
+    finally{busy=false}
+  }
   on("dawHelp", () => $("dawHelpDialog").showModal());
   on("dawDownloadLocal", () => window.KitLocalDownload.download());
   on("dawSessionSettings", () => $("dawSetupDialog").showModal());
@@ -1632,8 +1778,9 @@
     if (clip()?.type !== "midi") return;
     edit(() => {
       for (const n of clip().notes.filter((n2) => !noteSelection.size || noteSelection.has(n2.id))) {
-        n.start = C.snap(n.start, +$("dawGrid").value);
-        n.duration = Math.max(0.0625, C.snap(n.duration, +$("dawGrid").value));
+        const strength=C.clamp(+$("dawQuantizeStrength").value||0,0,100)/100;
+        n.start += (C.snap(n.start, +$("dawGrid").value)-n.start)*strength;
+        n.duration = Math.max(0.0625,n.duration+(C.snap(n.duration,+$("dawGrid").value)-n.duration)*strength);
       }
     });
   });
@@ -1749,7 +1896,7 @@
   on("dawAutomationAdd", () => {
     if (!track()) return;
     edit(() => {
-      const t = track(), key = $("dawAutomationParam").value, value = key === "gain" ? t.gain : key === "pan" ? t.pan : t.fx.lowpass, at = C.snap(currentBeat(), +$("dawGrid").value), a = t.automation[key], point = a.find((p) => Math.abs(p.beat - at) < 1e-3);
+      const t = track(), key = $("dawAutomationParam").value, value = key === "gain" ? t.gain : key === "pan" ? t.pan : t.fx[key], at = C.snap(currentBeat(), +$("dawGrid").value), a = (t.automation[key]??=[]), point = a.find((p) => Math.abs(p.beat - at) < 1e-3);
       if (point) point.value = value;
       else a.push({ beat: at, value });
       a.sort((a2, b) => a2.beat - b.beat);
@@ -2398,7 +2545,7 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
   }
   function resetTrackRows(t) { for (const c of project.clips) if (c.trackId === t.id && c.type === "midi") delete c.beatRows; }
   async function setTrackInstrument(t, p) {
-    const mode = await chooseInstrumentEditor(String(p.name));
+    const mode = await chooseInstrumentEditor(p.type);
     if (!mode) return;
     if (!project.tracks.includes(t)) throw Error("That track is no longer available.");
     edit(() => {
@@ -2413,7 +2560,7 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     status("Instrument set to " + p.name + " · existing notes preserved.");
   }
   async function addPresetTrack(p, index = null) {
-    const mode = await chooseInstrumentEditor(p.name);
+    const mode = await chooseInstrumentEditor(p.type);
     if (!mode) return null;
     let created = null;
     edit(() => {
@@ -3520,8 +3667,8 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
 
 
 
-  const musicBox=window.KitBoxSelect?.dom({host:$('dawArrangement'),button:$('dawBoxSelect'),selector:'.daw-clip:not(.clip-ghost)',id:n=>n.dataset.clipId,exclude:'button,input,select,.track-head,#dawRuler',mobile:()=>mobile(),blocked:()=>busy||!!recorder||recordPending,canStart:e=>(!!e.target.closest('.track-lane,#dawTracks')||e.target===$('dawArrangement')),getSelection:()=>selection,setSelection:ids=>{selection.clear();for(const id of ids)selection.add(id);clipId=[...selection].at(-1)||null;const c=clip();if(c){trackId=c.trackId;view=c.editorView||view;}noteSelection.clear();render();status(selection.size+' clips selected.');},click:e=>{const lane=document.elementFromPoint?.(e.x,e.y)?.closest('.track-lane');if(lane){const r=lane.getBoundingClientRect();beat=Math.max(0,(e.x-r.left)/(r.width/parseFloat(lane.style.width))/px);durationLabel();}}});
-  window.DAWWorkspace = {status,get track(){return track()},get clip(){return clip()},get boxSelector(){return musicBox;}, get project() {
+  const musicBox=window.KitBoxSelect?.dom({host:$('dawArrangement'),button:$('dawBoxSelect'),selector:'.daw-clip:not(.clip-ghost)',id:n=>n.dataset.clipId,exclude:'button,input,select,.track-head,#dawRuler',mobile:()=>mobile(),blocked:()=>busy||!!recorder||recordPending,canStart:e=>(!!e.target.closest('.track-lane,#dawTracks')||e.target===$('dawArrangement')),getSelection:()=>selection,setSelection:ids=>{selection.clear();for(const id of ids)selection.add(id);clipId=[...selection].at(-1)||null;const c=clip();if(c){trackId=c.trackId;view=c.editorView||track()?.editorView||(track()?.type==="drums"?"beat":"piano");}noteSelection.clear();render();status(selection.size+' clips selected.');},click:e=>{const lane=document.elementFromPoint?.(e.x,e.y)?.closest('.track-lane');if(lane){const r=lane.getBoundingClientRect();beat=Math.max(0,(e.x-r.left)/(r.width/parseFloat(lane.style.width))/px);durationLabel();}}});
+  window.DAWWorkspace = {status,get track(){return track()},get clip(){return clip()},get boxSelector(){return musicBox;}, get meterGraph(){return graph||liveGraph||probe}, get playing(){return playing},get currentBeat(){return currentBeat()}, get project() {
     return project;
   }, get assets() {
     return assets;
@@ -3529,7 +3676,7 @@ export default class LocalGain{static get isWebAudioModuleConstructor(){return t
     return selection;
   }, get noteSelection() {
     return noteSelection;
-  }, chooseClip, setEditorMode, edit, play, previewKey, previewTrackPatch, addPresetTrack, revealTrack, playSelectedClip, pause, capture, restore, addAudioFiles, cloneTrack, deleteTrack, renderAudio, render, previewKey };
+  }, chooseClip, setEditorMode, edit, play, previewKey, previewTrackPatch, addPresetTrack, revealTrack, playSelectedClip, pause, capture, restore, addAudioFiles, cloneTrack, deleteTrack, renderAudio, bounceTrack, render, previewKey };
   window.DAWMixer?.install(window.DAWWorkspace);
   fitPatterns(project);
   selection.add(clipId);

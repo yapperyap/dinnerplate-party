@@ -146,6 +146,18 @@ if(!active&&!startUnselected){const data=clone(await capture()),entry={id:id(),a
       workspace.setAttribute('aria-label','Local workspace');
       workspace.title = 'Local workspace';
       heading.append(workspace);
+      if(['video','daw'].includes(app)){
+        const history=button('History',()=>{
+          const parent=heading.closest('dialog[open]');
+          if(parent)parent.close();
+          if(window.DinnerWorkshop)window.DinnerWorkshop.open('recovery');
+          else window.open('./?workshop=recovery','_blank','noopener');
+        });
+        history.className='dp-project-history';
+        history.title='Open local version history and recovery checkpoints';
+        history.setAttribute('aria-label','Open version history');
+        heading.append(history);
+      }
       heading.closest('dialog,.photo-project-rail,.projects-heading,.studio-sidebar,.workspace-projects,.vm-projects')?.classList.add('dp-project-surface');
       if(heading.classList.contains('projects-heading'))heading.parentElement.classList.add('dp-project-surface');
     }

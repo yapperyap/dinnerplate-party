@@ -22,15 +22,20 @@
       ids.add(t.id);
       tracks.set(t.id, t);
       if (!["standard", "deep", "tight", "brush", "lofi"].includes(t.kit) || !t.fx || Object.entries({ highpass: [20, 2e4], lowpass: [20, 2e4], low: [-24, 24], mid: [-24, 24], high: [-24, 24], drive: [0, 1], compress: [0, 1], delay: [0, 1], feedback: [0, 0.8], reverb: [0, 1], chorus: [0, 1] }).some(([k, [lo, hi]]) => !Number.isFinite(t.fx[k]) || t.fx[k] < lo || t.fx[k] > hi)) throw Error("Invalid effects or kit.");
+      if(t.sidechain!==undefined&&(!t.sidechain||typeof t.sidechain.sourceId!=="string"||t.sidechain.sourceId===t.id||Object.entries({threshold:[-60,0],ratio:[1,20],attack:[.001,1],release:[.01,2],mix:[0,1]}).some(([k,[lo,hi]])=>!Number.isFinite(t.sidechain[k])||t.sidechain[k]<lo||t.sidechain[k]>hi)))throw Error("Invalid sidechain compressor.");
+      if(t.recordArmed!==undefined&&typeof t.recordArmed!=="boolean")throw Error("Invalid recording arm.");
+      if (t.envelope!==undefined && (!t.envelope || typeof t.envelope.enabled!=="boolean" || Object.entries({attack:[0,5],decay:[0,5],sustain:[0,1],release:[.001,4]}).some(([k,[lo,hi]])=>!Number.isFinite(t.envelope[k])||t.envelope[k]<lo||t.envelope[k]>hi))) throw Error("Invalid envelope.");
+      for (const [key,[lo,hi]] of Object.entries({lowHz:[20,20000],midHz:[20,20000],highHz:[20,20000],midQ:[.1,20],compThreshold:[-100,0],compRatio:[1,20],compAttack:[.001,1],compRelease:[.01,1]})) if(t.fx[key]!==undefined&&(!Number.isFinite(t.fx[key])||t.fx[key]<lo||t.fx[key]>hi))throw Error("Invalid advanced effect parameter.");
       if (!t.automation || !["gain", "pan", "lowpass"].every((k) => Array.isArray(t.automation[k]))) throw Error("Invalid automation.");
       if (t.wave !== void 0 && (!t.wave || !Array.isArray(t.wave.points) || t.wave.points.length < 2 || t.wave.points.length > 256 || t.wave.points.some((q) => !q || !Number.isFinite(q.x) || q.x < 0 || q.x >= 1 || !Number.isFinite(q.y) || q.y < -1 || q.y > 1) || t.wave.smooth !== void 0 && typeof t.wave.smooth !== "boolean")) throw Error("Invalid custom waveform.");
       for (const [k, a] of Object.entries(t.automation || {})) {
-        if (!["gain", "pan", "lowpass"].includes(k) || !Array.isArray(a) || a.length > 2e3 || a.some((v) => !Number.isFinite(v.beat) || v.beat < 0 || v.beat > 4096 || !Number.isFinite(v.value) || v.value < { gain: 0, pan: -1, lowpass: 20 }[k] || v.value > { gain: MAXG, pan: 1, lowpass: 2e4 }[k])) throw Error("Invalid automation.");
+        if (!["gain", "pan", "lowpass", "highpass", "low", "mid", "high"].includes(k) || !Array.isArray(a) || a.length > 2e3 || a.some((v) => !Number.isFinite(v.beat) || v.beat < 0 || v.beat > 4096 || !Number.isFinite(v.value) || v.value < { gain: 0, pan: -1, lowpass: 20, highpass:20,low:-24,mid:-24,high:-24 }[k] || v.value > { gain: MAXG, pan: 1, lowpass: 2e4, highpass:2e4,low:24,mid:24,high:24 }[k])) throw Error("Invalid automation.");
       }
       if (!Array.isArray(t.plugins) || t.plugins.length > 4 || t.plugins.filter((s) => s.type === "instrument").length > 1 || t.plugins.some((x) => typeof x.source !== "string" || x.source.length > 2e6 || typeof x.name !== "string" || !["effect", "instrument"].includes(x.type))) throw Error("Invalid plugin data.");
       pluginBytes += t.plugins.reduce((n, s) => n + s.source.length, 0);
       if (pluginBytes > 16e6) throw Error("Project plugin code exceeds 16 MB.");
     }
+    for(const t of p.tracks)if(t.sidechain?.sourceId&&!tracks.has(t.sidechain.sourceId))throw Error("Sidechain source track is missing.");
     for (const c of p.clips) {
       if (ids.has(c.id) || typeof c.id !== "string" || !tracks.has(c.trackId) || !["midi", "audio"].includes(c.type) || !Number.isFinite(c.start) || c.start < 0 || !Number.isFinite(c.length) || c.length <= 0 || c.start + c.length > 4096 || !Number.isFinite(c.gain) || c.gain < 0 || c.gain > MAXG || typeof c.name !== "string" || c.name.length > 150) throw Error("Invalid clip.");
       ids.add(c.id);
@@ -270,5 +275,62 @@
     }
     return WAVE_SHAPES.sine();
   }
-  window.DAWCore = { MAXG, WAVE_SHAPES, waveSamples, waveHarmonics, defaultWave, id, clamp, track, clip, blank, validate, end, snap, wav, clipEvents, events, midi, parseMidi };
+  // BS.1770-style K-weighted integrated loudness for mono/stereo PCM. The
+  // 400 ms blocks, 75% overlap, absolute gate and relative gate use the
+  // published algorithm. True peak is a 4× cubic interpolation estimate,
+  // not a certified broadcast true-peak meter.
+  function kWeightCoefficients(rate){
+    const k1=Math.tan(Math.PI*1681.974450955533/rate),q1=.7071752369554196,g=3.999843853973347,vh=10**(g/20),vb=vh**.4996667741545416;
+    const a1=1+k1/q1+k1*k1;
+    const shelf={b0:(vh+vb*k1/q1+k1*k1)/a1,b1:2*(k1*k1-vh)/a1,b2:(vh-vb*k1/q1+k1*k1)/a1,a1:2*(k1*k1-1)/a1,a2:(1-k1/q1+k1*k1)/a1};
+    const k2=Math.tan(Math.PI*38.13547087602444/rate),q2=.5003270373238773,a2=1+k2/q2+k2*k2;
+    const highpass={b0:1,b1:-2,b2:1,a1:2*(k2*k2-1)/a2,a2:(1-k2/q2+k2*k2)/a2};
+    return [shelf,highpass];
+  }
+  function integratedLoudness(blocks,gainDb=0){
+    const gainEnergy=10**(gainDb/10),lu=e=>e>0?-0.691+10*Math.log10(e*gainEnergy):-Infinity,mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+    const absolute=blocks.filter(e=>lu(e)>-70),relative=lu(mean(absolute))-10,gated=absolute.filter(e=>lu(e)>relative);
+    return lu(mean(gated));
+  }
+  async function loudness(buffer,onProgress=()=>{}){
+    const rate=buffer.sampleRate,frames=buffer.length,channels=Math.min(2,buffer.numberOfChannels),blockStep=Math.round(rate*.1);
+    if(!Number.isFinite(rate)||rate<8000||!Number.isInteger(frames)||frames<1||channels<1)throw Error("Invalid audio buffer for loudness measurement.");
+    const [f,g]=kWeightCoefficients(rate),energies=new Float64Array(Math.floor(frames/blockStep));
+    let samplePeak=0,estimatedTruePeak=0,sumSq=0;
+    for(let ch=0;ch<channels;ch++){
+      const x=buffer.getChannelData(ch);let s1=0,s2=0,h1=0,h2=0,power=0,block=0;
+      for(let i=0;i<frames;i++){
+        const v=x[i];if(!Number.isFinite(v))throw Error("Audio contains invalid samples.");
+        const y=f.b0*v+s1;s1=f.b1*v-f.a1*y+s2;s2=f.b2*v-f.a2*y;
+        const z=g.b0*y+h1;h1=g.b1*y-g.a1*z+h2;h2=g.b2*y-g.a2*z;
+        power+=z*z;sumSq+=v*v;samplePeak=Math.max(samplePeak,Math.abs(v));estimatedTruePeak=Math.max(estimatedTruePeak,Math.abs(v));
+        // Four fractional positions using a local cubic polynomial; PCM
+        // sample peak is always included. Estimate, not a compliance guarantee.
+        if(i+1<frames){const a=x[Math.max(0,i-1)],b=v,c=x[i+1],d=x[Math.min(frames-1,i+2)],m=.5*(c-a),n=.5*(d-b);
+          // Hermite's interpolation overshoot bound lets quiet intervals skip work.
+          if(Math.max(Math.abs(b),Math.abs(c))+.25*(Math.abs(m)+Math.abs(n))>estimatedTruePeak)for(let j=1;j<4;j++){const t=j*.25,t2=t*t,t3=t2*t;const p=(2*t3-3*t2+1)*b+(t3-2*t2+t)*m+(-2*t3+3*t2)*c+(t3-t2)*n;estimatedTruePeak=Math.max(estimatedTruePeak,Math.abs(p))}
+        }
+        if((i+1)%blockStep===0){energies[block++]+=power/blockStep;power=0}
+        if(i&&i%262144===0){onProgress((ch*frames+i)/(channels*frames));await new Promise(resolve=>setTimeout(resolve,0))}
+      }
+    }
+    const blocks=[];for(let i=3;i<energies.length;i++)blocks.push((energies[i]+energies[i-1]+energies[i-2]+energies[i-3])*.25);
+    const db=x=>x>0?20*Math.log10(x):-Infinity;
+    onProgress(1);return {lufs:integratedLoudness(blocks),samplePeak:db(samplePeak),truePeakEstimate:db(estimatedTruePeak),rms:db(Math.sqrt(sumSq/(frames*channels))),duration:frames/rate,blocks:blocks.length,blockEnergies:blocks};
+  }
+  function normalizationGain(report,target=-14,ceiling=-1){
+    if(!Number.isFinite(report.lufs)||!Number.isFinite(report.truePeakEstimate))return{gain:1,db:0,limited:false,available:false};
+    if(!Number.isFinite(target)||target< -36||target> -5||!Number.isFinite(ceiling)||ceiling>0||ceiling< -12)throw Error("Invalid loudness target or peak ceiling.");
+    let requested=target-report.lufs;
+    // Raising the signal can bring additional windows through the absolute
+    // gate. Re-evaluate the same energy blocks at the proposed gain until
+    // the integrated target converges, without filtering audio a second time.
+    if(report.blockEnergies?.length)for(let i=0;i<12;i++){const predicted=integratedLoudness(report.blockEnergies,requested),error=target-predicted;if(!Number.isFinite(error)||Math.abs(error)<.01)break;requested+=error}
+    // The interpolation estimate isn't a certified true peak: keep an extra
+    // 0.2 dB safety margin. Explicitly guarantee sample PCM cannot clip.
+    const peakGain=Math.min(ceiling-.2-report.truePeakEstimate, -0.1-report.samplePeak);
+    const db=Math.min(requested,peakGain);
+    return{gain:10**(db/20),db,limited:peakGain<requested,available:true,integrated:report.blockEnergies?.length?integratedLoudness(report.blockEnergies,db):report.lufs+db};
+  }
+  window.DAWCore = { MAXG, WAVE_SHAPES, waveSamples, waveHarmonics, defaultWave, id, clamp, track, clip, blank, validate, end, snap, wav, clipEvents, events, midi, parseMidi, loudness, normalizationGain, kWeightCoefficients };
 })();

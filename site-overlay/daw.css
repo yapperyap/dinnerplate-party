@@ -402,3 +402,23 @@ dialog.daw-confirm>button[data-close]{position:absolute!important;inset:16px 16p
 .daw-drop-card strong{font-size:14px}
 .daw-drop-card span{font-size:12px;color:var(--muted)}
 .track-lane.audio-drop{background:color-mix(in srgb,var(--cyan) 14%,transparent);box-shadow:inset 0 0 0 2px var(--cyan)}
+/* Full-width mixer: fixed channel widths keep controls aligned while scrolling. */
+dialog.daw-mixer-dialog {width:min(1100px,calc(100vw - 24px));}
+.daw-channel-bank{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding:4px 2px 14px;align-items:flex-start}
+.daw-channel{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:10px;flex:0 0 155px;display:flex;flex-direction:column;gap:6px;min-height:340px}
+.daw-channel strong{font-size:13px;word-break:break-word}.daw-channel small{color:var(--text);font:10px monospace}.daw-channel label{display:flex;flex-direction:column;align-items:stretch;font-size:11px;gap:3px;margin:3px 0}
+.daw-fader-meter{display:flex;align-items:stretch;justify-content:center;gap:5px;height:145px;padding:4px}
+.daw-channel .daw-fader-meter input[type=range]{writing-mode:vertical-lr;direction:rtl;width:32px;min-width:32px;height:100%;flex:0 0 auto;accent-color:var(--green)}
+.daw-fader-meter meter{writing-mode:vertical-lr;direction:rtl;display:block;height:100%;width:10px;background:var(--bg2)}
+.daw-fader-meter meter::-webkit-meter-optimum-value{background:var(--green)}.daw-fader-meter meter.clip::-webkit-meter-bar{background:var(--pink)}.daw-channel output{font:12px monospace;text-align:center}.daw-mixer-toggles{display:flex;gap:4px}.daw-mixer-toggles button{flex:1}.daw-channel details{margin-top:6px}
+.daw-scale-row{position:absolute;left:56px;right:0;background:color-mix(in srgb,var(--green) 11%,transparent);pointer-events:none;z-index:0}.piano-label.scale-note{box-shadow:inset -3px 0 var(--green)}
+#dawVelocityLane{flex:none;height:74px;overflow-x:auto;overflow-y:hidden;background:var(--bg2);border-top:1px solid var(--line);scrollbar-width:thin}.daw-velocity-grid{height:58px;position:relative;background-image:linear-gradient(to top,var(--line) 1px,transparent 1px);background-size:100% 14px}.daw-velocity-bar{position:absolute;bottom:0;width:11px!important;height:55px;writing-mode:vertical-lr;direction:rtl;padding:0!important;border:0!important;appearance:none;background:linear-gradient(to top,var(--purple) var(--velocity),transparent var(--velocity));border-radius:1px!important;cursor:ns-resize}.daw-velocity-bar::-webkit-slider-thumb{appearance:none;width:10px;height:5px;background:var(--text)}.daw-velocity-bar.selected{outline:1px solid var(--green)}
+@media(max-width:900px){#dawVelocityLane{height:64px}.daw-velocity-bar{width:18px!important}}
+/* Avoid global dialog limits on the mixer; keep the channel bank usable on narrow displays. */
+body dialog.daw-mixer-dialog{width:min(1060px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:90dvh}
+#dawMixerBody>.daw-mixer-toggles{align-items:center;flex-wrap:wrap}#dawMixerBody>.daw-mixer-toggles>button{flex:0 0 auto;padding:7px 12px}#dawMixerBody>.daw-mixer-toggles>label{margin:0;display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:5px;line-height:1.3;font-size:12px;flex:1;min-width:150px}
+.daw-eq-plot{width:100%;max-height:120px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;display:block}.daw-eq-plot path{vector-effect:non-scaling-stroke}
+.daw-note-ghost{position:absolute;pointer-events:none;z-index:1;background:color-mix(in srgb,var(--cyan) 20%,transparent);border:1px dashed color-mix(in srgb,var(--cyan) 65%,var(--line));border-radius:2px}
+@media(min-width:901px){.daw-app[data-daw-workspace=arrange] .pattern-editor,.daw-app[data-daw-workspace=arrange] #dawEditorResize{display:none}.daw-app[data-daw-workspace=compose] #dawArrangement,.daw-app[data-daw-workspace=compose] #dawEditorResize{display:none}.daw-app[data-daw-workspace=compose] .pattern-editor{flex:1;height:auto;max-height:none}}
+@media(max-width:900px){.daw-workspace-switch{display:none!important}}
+.daw-spectrum canvas{display:block;width:100%;height:auto;max-height:200px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px}.daw-spectrum p{font-size:11px;margin:4px 0}.daw-channel small.clip{color:var(--pink);font-weight:700}.daw-mastering-controls{width:100%;clear:both;grid-column:1/-1}.daw-mastering-controls #dawLoudnessReport{font-size:12px;line-height:1.5;color:var(--text)}
