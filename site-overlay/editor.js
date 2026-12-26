@@ -62,11 +62,12 @@ let settings=window.KitSettings?.get()||{previewQuality:.5,previewFPS:30,autosav
 const assets=new Map(),clipMedia=new Map(),fontFiles=new Map(),objectURLs=new Set(),loadedFaces=new Map();
 const canvas=$('preview'),ctx=canvas.getContext('2d',{alpha:true});
 function status(s,error=false){
- const showsProxy=$('proxySettingsDialog').open||proxyBusy;
- for(const id of showsProxy?['status','proxyStatus']:['status']){
-  const output=$(id);
-  output.textContent=s;
-  output.style.color=error?'#ff8aa9':'';
+ const output=$('status');
+ if(window.KitEditorNotice)window.KitEditorNotice.report(output,s,error);
+ else output.textContent=s;
+ // Long-running proxy operations retain their dedicated dialog progress.
+ if($('proxySettingsDialog').open||proxyBusy){
+  const proxy=$('proxyStatus');proxy.textContent=s;proxy.style.color=error?'#ff8aa9':'';
  }
 }const safe=fn=>async(...a)=>{try{return await fn(...a)}catch(e){console.error(e);status(e.message||String(e),true)}};const click=(id,fn)=>$(id).addEventListener('click',safe(fn));
 let projectId=uniqueId(),switchingProject=false,proxyEnabled=true,proxyBusy=false;

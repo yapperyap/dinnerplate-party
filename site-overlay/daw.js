@@ -38,8 +38,9 @@
   const keysHeld = /* @__PURE__ */ new Map(), captured = /* @__PURE__ */ new Map(), kits = [["standard", "Standard acoustic"], ["deep", "Deep electronic"], ["tight", "Tight electronic"], ["brush", "Soft brush"], ["lofi", "Lo-fi kit"]], drumRows = [[36, "Kick"], [38, "Snare"], [42, "Closed hat"], [46, "Open hat"], [39, "Clap"], [45, "Low tom"], [49, "Crash"], [51, "Ride"]], effectSpecs = [["highpass", "High-pass (Hz)", 20, 2e4, 1], ["lowpass", "Low-pass (Hz)", 20, 2e4, 1], ["low", "Low EQ (dB)", -24, 24, 0.1], ["mid", "Mid EQ (dB)", -24, 24, 0.1], ["high", "High EQ (dB)", -24, 24, 0.1], ["drive", "Distortion", 0, 1, 0.01], ["compress", "Compression", 0, 1, 0.01], ["chorus", "Chorus", 0, 1, 0.01], ["delay", "Delay wet", 0, 1, 0.01], ["feedback", "Delay feedback", 0, 0.8, 0.01], ["reverb", "Reverb wet", 0, 1, 0.01]];
   const track = () => project.tracks.find((t) => t.id === trackId), clip = () => project.clips.find((c) => c.id === clipId), currentBeat = () => playing ? C.clamp(startBeat + (context.currentTime - startTime) * project.tempo / 60, 0, 4096) : beat, mobile = () => window.innerWidth <= 900, headWidth = () => window.innerWidth <= 480 ? 120 : mobile() ? 135 : 170, gridStep = (e) => window.KitSnap?.enabled($("dawSnap").checked, e) ?? $("dawSnap").checked !== !!e?.altKey ? +$("dawGrid").value : 0;
   function status(s, error = false) {
-    $("dawStatus").textContent = s;
-    $("dawStatus").classList.toggle("error", error);
+    const output=$("dawStatus");
+    if(window.KitEditorNotice)window.KitEditorNotice.report(output,s,error);
+    else output.textContent=s;
   }
   function safe(fn) {
     return async (...args) => {

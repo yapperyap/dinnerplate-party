@@ -1,0 +1,51 @@
+/* Transient editor feedback must never occupy a row in the workspace. */
+.dp-editor-notice-source,[data-editor-notice-source]{display:none!important}
+.dp-editor-notice-host{
+  position:fixed;inset:0;z-index:2147483000;pointer-events:none;
+  /* Avoid body zoom/typography rules changing its layout. */
+  font-family:var(--ui-font,system-ui,sans-serif);
+}
+.dp-editor-notice-live{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0;
+}
+.dp-editor-notice[hidden]{display:none!important}
+.dp-editor-notice{
+  --notice-accent:var(--green,#a6e22e);
+  display:grid;grid-template-columns:22px minmax(0,1fr) 32px;
+  align-items:start;gap:10px;position:absolute;
+  right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));
+  width:min(344px,calc(100% - 32px));box-sizing:border-box;
+  padding:12px 8px 14px 12px;pointer-events:auto;
+  background:var(--panel-solid,var(--panel,#2b2c26));color:var(--text,#f5f3e8);
+  border:1px solid var(--line,#55564c);border-radius:9px;
+  box-shadow:0 8px 28px #0005;overflow:hidden;isolation:isolate;
+  font:500 13px/1.4 var(--ui-font,system-ui,sans-serif);text-align:left;
+  animation:dp-notice-in .16s ease-out;
+}
+.dp-editor-notice[data-kind="warning"]{--notice-accent:var(--orange,#fd971f)}
+.dp-editor-notice-icon{
+  display:grid;place-items:center;width:21px;height:21px;border:1px solid var(--notice-accent);
+  border-radius:50%;color:var(--text,#f5f3e8);font:bold 13px/1 system-ui,sans-serif;margin-top:2px;
+}
+.dp-editor-notice-message{min-width:0;align-self:center;overflow-wrap:anywhere;white-space:normal;max-height:min(144px,32dvh);overflow:auto}
+.dp-editor-notice .dp-editor-notice-close{
+  appearance:none;display:grid;place-items:center;align-self:start;box-sizing:border-box;
+  min-width:30px;min-height:30px;width:30px;height:30px;padding:0;margin:0;
+  color:var(--text,#f5f3e8);background:transparent;border:1px solid transparent;border-radius:5px;
+  font:400 21px/1 system-ui,sans-serif;cursor:pointer;
+}
+.dp-editor-notice .dp-editor-notice-close:hover{border-color:var(--line,#55564c);background:var(--bg,#21221d)}
+.dp-editor-notice .dp-editor-notice-close:focus-visible{outline:2px solid var(--notice-accent);outline-offset:1px}
+.dp-editor-notice-progress{position:absolute;inset:auto 0 0;height:3px;background:var(--notice-accent);transform-origin:left;pointer-events:none}
+.dp-editor-notice-progress.counting{animation:dp-notice-countdown 4s linear forwards}
+@keyframes dp-notice-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes dp-notice-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(max-width:900px){
+  /* Keep mobile editing/navigation docks reachable while the notice is shown. */
+  .dp-editor-notice{right:max(10px,env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(344px,calc(100% - 20px));font-size:13px}
+}
+@media(pointer:coarse){.dp-editor-notice{grid-template-columns:22px minmax(0,1fr) 44px}.dp-editor-notice .dp-editor-notice-close{width:44px;height:44px;min-width:44px;min-height:44px}}
+@media(prefers-reduced-motion:reduce){.dp-editor-notice{animation:none}}
+/* Preserve the fixed-height meter area, including when a toast is shown. */
+.daw-app footer{justify-content:flex-end}
