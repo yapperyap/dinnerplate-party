@@ -335,3 +335,55 @@ html body.mobile-ui.cut-app dialog#mobileProjectDialog {
 .preview-resize{position:absolute;z-index:12;transform:translate(-50%,-50%);width:18px;height:18px;min-width:0;padding:0!important;border-radius:3px;background:#a6e22e!important;border:1px solid #101010!important;box-shadow:0 1px 6px #0008;touch-action:none;cursor:nwse-resize}
 .preview-resize[hidden]{display:none}
 @media(max-width:900px){.preview-resize{width:30px;height:30px}}
+
+/* Professional editing: keep actual tracks visible and contrast independent of the
+   palette used by the operating system. Compact controls are desktop-only. */
+.cut-app .track .clip>span{color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;font-weight:600}
+.cut-app dialog p,.cut-app .empty-inspector,.cut-app #previewEmpty{color:var(--text);opacity:.84}
+.cut-app .beat-marker{color:var(--text)!important}
+.cut-app .beat-marker small{position:absolute;left:10px;top:-1px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;padding:0 3px;background:var(--panel);color:var(--text);font-size:10px}
+.cut-app .sequence-fps{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.cut-app .sequence-fps select{padding:4px}
+.cut-app #precisionDialog{width:min(540px,calc(100vw - 28px));max-height:88dvh;overflow:auto}
+.cut-app #precisionDialog label{display:grid;gap:4px;margin:8px 0}
+.cut-app #precisionDialog :is(select,input){width:100%}
+.cut-app:not(.mobile-ui) .timeline-toolbar{display:flex;gap:4px;padding:4px 6px;flex-wrap:wrap}
+.cut-app:not(.mobile-ui) .timeline-toolbar>.row{gap:3px;flex-wrap:wrap}
+.cut-app:not(.mobile-ui) .timeline-toolbar button,.cut-app:not(.mobile-ui) .timeline-edit-bar button,.cut-app:not(.mobile-ui) .timeline-zoom-bar button{padding:4px 6px;font-size:11px;min-height:24px}
+.cut-app:not(.mobile-ui) .timeline-edit-bar,.cut-app:not(.mobile-ui) .timeline-zoom-bar{padding:3px 6px}
+.cut-app:not(.mobile-ui) .transport{gap:5px;padding:4px 6px;min-height:36px}
+.cut-app:not(.mobile-ui) .transport button{padding:4px 6px;font-size:12px;min-height:28px}
+.mobile-ui.cut-app .timeline-zoom-bar{overflow-x:auto}
+.cut-app #videoScopesDialog{width:min(560px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+.cut-app #videoScopeCanvas{display:block;width:100%;height:auto;max-height:45dvh;margin-top:8px;border:1px solid var(--line);border-radius:5px;background:#161713}
+.mobile-ui.cut-app #videoScopes{display:none}
+.cut-app .video-grade-controls{margin:8px 0;padding:6px;border-top:1px solid var(--line)}
+.cut-app .video-grade-controls label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0}
+.cut-app .video-grade-controls input[type=number]{max-width:100px}
+.cut-app .video-grade-controls input[type=file]{max-width:100%;width:110px}
+.cut-app .video-meter{display:flex;align-items:center;gap:4px}
+.cut-app .video-meter meter{width:62px;height:10px;accent-color:var(--green)}
+.cut-app .video-meter meter.clipping{accent-color:#ed4444}
+.cut-app .video-meter output{font:9px monospace;color:var(--text);min-width:52px}
+.mobile-ui.cut-app .video-meter{display:none}
+.cut-app .clip .timeline-poster{position:absolute;inset:2px auto 2px 6px;height:calc(100% - 4px);max-width:70%;width:auto;object-fit:contain;opacity:.56;pointer-events:none}
+.cut-app .clip>span{position:relative;z-index:1}
+.cut-app #graphDialog{width:min(660px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+.cut-app #graphCanvas{display:block;width:100%;height:auto;max-height:38dvh;margin:8px 0;touch-action:none;border:1px solid var(--line);border-radius:5px}
+.cut-app .clip>.timeline-filmstrip{position:absolute;inset:2px 6px;display:flex;align-items:stretch;gap:1px;opacity:.48;pointer-events:none;overflow:hidden;z-index:0}
+.cut-app .clip>.timeline-filmstrip img{min-width:0;width:25%;height:100%;flex:1;object-fit:cover}
+.cut-app .clip>.timeline-filmstrip img:only-child{flex:0 1 auto;width:auto;max-width:70%;object-fit:contain}
+.cut-app .track-label meter[data-lane-peak]{width:100%;height:6px;display:block;flex-shrink:0;accent-color:var(--green)}
+.cut-app .track-label meter.clipping,.cut-app .clip-peak-meter meter.clipping{accent-color:#ed4444}
+.cut-app .track-label .lane-volume output{width:50px}
+.cut-app .clip-peak-meter{display:flex;align-items:center;gap:8px;margin:6px 0;font:10px monospace;color:var(--text)}
+.cut-app .clip-peak-meter meter{flex:1;width:70px;accent-color:var(--green)}
+
+/* Optional task focus, not a second editor. */
+.cut-app .video-workspace-label{display:inline-flex;align-items:center;gap:.35em;margin-left:auto;color:var(--muted);font-size:.8em;white-space:nowrap}
+.cut-app .video-workspace-label select{min-width:5.25em;max-width:8em;margin:0;font-size:1em}
+@media(max-width:900px){.cut-app .video-workspace-label>span{display:none}.cut-app .video-workspace-label select{min-width:4.5em}}
+/* The app uses theme tokens even inside older hard-coded Monokai components. */
+.cut-app #timecode,.cut-app #timelineInfo,.cut-app #ruler>span,.cut-app #inspector summary,.cut-app #inspector :is(.hint,p),.cut-app .timeline-status{color:var(--muted);opacity:1}
+.cut-app #previewEmpty,.cut-app #previewEmpty small{color:#c0c9bd!important;opacity:1}
+.cut-app .video-workspace-label{margin-right:.45em}

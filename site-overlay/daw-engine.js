@@ -93,12 +93,14 @@
       const src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = a.buffer;
       src.playbackRate.value = 2 ** ((pitch - t.root) / 12);
-      g.gain.setValueAtTime((velocity / 127) ** 2, when);
-      g.gain.setTargetAtTime(0, when + duration, 0.04 * t.release);
+      const env=t.envelope?.enabled?t.envelope:null,peak=(velocity/127)**2;
+      if(env){const a=Math.min(duration,env.attack),d=Math.min(Math.max(0,duration-a),Math.max(.001,env.decay));g.gain.setValueAtTime(a?0:peak,when);if(a)g.gain.linearRampToValueAtTime(peak*(a<env.attack?a/env.attack:1),when+a);if(d)g.gain.linearRampToValueAtTime(peak*(1-(1-env.sustain)*d/Math.max(.001,env.decay)),when+a+d);}
+      else g.gain.setValueAtTime(peak,when);
+      g.gain.setTargetAtTime(0, when + duration, env?.release??(0.04*t.release));
       src.connect(g);
       g.connect(output);
       src.start(when);
-      src.stop(when + duration + 0.2 * t.release);
+      src.stop(when + duration + (env?Math.min(4,env.release*6):0.2*t.release));
       nodes.push(src, g);
       return nodes;
     }
@@ -148,10 +150,13 @@
       let peak = C.clamp(scale * p.v * 2 ** ((pitch - 60) / 12 * (p.k || 0)), 0, 500), attack = p.a + t.attack, decay = p.d * (kit === "deep" ? 1.6 : kit === "tight" ? 0.65 : 1), release = Math.max(0.01, p.r * t.release);
       if (p.g > 0 && p.g <= 10 && oscillators[p.g - 1]?.type !== "sine") peak = Math.min(peak, frequencies[p.g - 1] * (oscillators[p.g - 1]?.frequency ? 1 : 1 / 440) * 0.95);
       if (drum && kit === "brush") peak *= 0.6;
+      const env=!drum&&t.envelope?.enabled?t.envelope:null;
+      if(env){attack=env.attack;decay=env.decay;release=env.release}
       const off = when + (drum ? Math.max(0.08, decay * 3.5) : Math.max(0.02, duration));
       g.gain.setValueAtTime(attack ? 0 : peak, when);
       if (attack) g.gain.linearRampToValueAtTime(peak * Math.min(1, (off - when) / attack), Math.min(off, when + attack));
-      if (when + attack + p.h < off) g.gain.setTargetAtTime(peak * p.s, when + attack + p.h, Math.max(3e-3, decay));
+      if(env&&when+attack<off){const dt=Math.max(.001,decay),elapsed=Math.min(dt,off-when-attack);g.gain.linearRampToValueAtTime(peak*(1-(1-env.sustain)*elapsed/dt),when+attack+elapsed);}
+      else if (!env&&when + attack + p.h < off) g.gain.setTargetAtTime(peak * p.s, when + attack + p.h, Math.max(3e-3, decay));
       g.gain.setTargetAtTime(0, off, release);
       o.connect(g);
       g.connect(destination);
@@ -178,9 +183,28 @@
     param.setValueAtTime(value, when);
     for (const p of a) if (p.beat > from && p.beat <= to) param.linearRampToValueAtTime(p.value, when + (p.beat - from) * sec);
   }
+  // A local dual-input dynamics processor. Detector is the source track
+  // pre-effects/pre-fader signal, so mutual routing cannot form audio loops.
+  const sidechainModules=new WeakMap();
+  async function sidechainProcessor(ctx,spec){
+    if(!ctx.audioWorklet||!window.AudioWorkletNode)throw Error("Sidechain compression requires AudioWorklet in this playback/render browser.");
+    let ready=sidechainModules.get(ctx);
+    if(!ready){const url=URL.createObjectURL(new Blob([`
+      class DinnerSidechain extends AudioWorkletProcessor{
+        constructor(o){super();const p=o.processorOptions;this.th=p.threshold;this.ratio=p.ratio;this.mix=p.mix;this.attack=Math.exp(-1/(sampleRate*p.attack));this.release=Math.exp(-1/(sampleRate*p.release));this.env=0}
+        process(inputs,outputs){const main=inputs[0],key=inputs[1],out=outputs[0];if(!out.length)return true;
+          for(let i=0;i<out[0].length;i++){let detector=0;for(const channel of key||[])detector=Math.max(detector,Math.abs(channel[i]||0));const coeff=detector>this.env?this.attack:this.release;this.env=coeff*this.env+(1-coeff)*detector;
+            const above=Math.max(0,20*Math.log10(Math.max(1e-12,this.env))-this.th),g=(1-this.mix)+this.mix*Math.pow(10,-above*(1-1/this.ratio)/20);
+            for(let ch=0;ch<out.length;ch++)out[ch][i]=(main?.[ch%Math.max(1,main?.length||1)]?.[i]||0)*g;
+          }return true}
+      }registerProcessor('dinner-sidechain-v1',DinnerSidechain);
+    `],{type:"text/javascript"}));ready=ctx.audioWorklet.addModule(url).finally(()=>URL.revokeObjectURL(url));sidechainModules.set(ctx,ready)}
+    try{await ready}catch(e){sidechainModules.delete(ctx);throw Error("This browser cannot load the local sidechain audio processor. Disable sidechain compression to continue.")}
+    return new AudioWorkletNode(ctx,"dinner-sidechain-v1",{numberOfInputs:2,numberOfOutputs:1,outputChannelCount:[2],processorOptions:spec});
+  }
   async function graph(ctx, p, assets, from, to, destination, when = ctx.currentTime || 0, options = {}) {
     assertPlugins(p);
-    const nodes = [], sources = [], tracks = /* @__PURE__ */ new Map(), plugins = [];
+    const nodes = [], sources = [], tracks = /* @__PURE__ */ new Map(), plugins = [],sidechains=[];
     try {
       let schedule = function(e) {
         const t = p.tracks.find((t2) => t2.id === e.trackId), out = tracks.get(t.id);
@@ -217,16 +241,17 @@
       pre.gain.value = 0.25;
       softClip.curve = softClipCurve();
       softClip.oversample = "2x";
-      master.connect(trim);
+      master.connect(options.bypassMaster ? destination : trim);
       trim.connect(limiter);
       limiter.connect(pre);
       pre.connect(softClip);
       const meter = ctx.createAnalyser();
       meter.fftSize = 256;
       softClip.connect(meter);
-      meter.connect(destination);
+      if(!options.bypassMaster)meter.connect(destination);
       nodes.push(master, trim, limiter, pre, softClip, meter);
-      const buses=window.DAWMixer?.createGraph(ctx,p,master,nodes)||new Map();
+      const buses=window.DAWMixer?.createGraph(ctx,p,master,nodes)||new Map(), stereoMeter=window.DAWMixer?.stereoMeter(ctx,softClip,nodes);
+      let spectrum=null;if(typeof ctx.startRendering!=="function"){spectrum=ctx.createAnalyser();spectrum.fftSize=4096;spectrum.smoothingTimeConstant=.8;softClip.connect(spectrum);nodes.push(spectrum)}
       const solo = p.tracks.some((t) => t.solo);
       for (const t of p.tracks) {
         const input = ctx.createGain(), gain = ctx.createGain(), pan = ctx.createStereoPanner(), f = t.fx;
@@ -241,18 +266,18 @@
         if (clean) add(clean);
         const hp = ctx.createBiquadFilter();
         hp.type = "highpass";
-        hp.frequency.value = C.clamp(f.highpass, 20, ctx.sampleRate * 0.49);
+        automate(hp.frequency,(t.automation.highpass||[]).map(point=>({...point,value:C.clamp(point.value,20,ctx.sampleRate*.49)})),C.clamp(f.highpass,20,ctx.sampleRate*.49),from,to,when,sec);
         add(hp);
         const lp = ctx.createBiquadFilter();
         lp.type = "lowpass";
         automate(lp.frequency, t.automation.lowpass.map((p2) => ({ ...p2, value: Math.min(p2.value, ctx.sampleRate * 0.49) })), Math.min(f.lowpass, ctx.sampleRate * 0.49), from, to, when, sec);
         add(lp);
-        for (const [type, hz, v] of [["lowshelf", 180, f.low], ["peaking", 1e3, f.mid], ["highshelf", 4500, f.high]]) {
+        for (const [type, hz, v] of [["lowshelf", f.lowHz??180, f.low], ["peaking", f.midHz??1000, f.mid], ["highshelf", f.highHz??4500, f.high]]) {
           const eq = ctx.createBiquadFilter();
           eq.type = type;
-          eq.frequency.value = hz;
-          eq.gain.value = C.clamp(v, -24, 24);
-          eq.Q.value = 0.7;
+          eq.frequency.value = Math.min(hz,ctx.sampleRate*.49);
+          automate(eq.gain,t.automation[type==="lowshelf"?"low":type==="peaking"?"mid":"high"],C.clamp(v,-24,24),from,to,when,sec);
+          eq.Q.value = type==="peaking"?f.midQ??.7:.7;
           add(eq);
         }
         if (f.drive > 0) {
@@ -266,8 +291,10 @@
         }
         if (f.compress > 0) {
           const d = ctx.createDynamicsCompressor();
-          d.threshold.value = -6 - f.compress * 36;
-          d.ratio.value = 2 + f.compress * 10;
+          d.threshold.value = f.compThreshold??(-6-f.compress*36);
+          d.ratio.value = f.compRatio??(2+f.compress*10);
+          if(f.compAttack!==undefined)d.attack.value=f.compAttack;
+          if(f.compRelease!==undefined)d.release.value=f.compRelease;
           add(d);
         }
         let instrument = null;
@@ -333,10 +360,15 @@
         automate(pan.pan, t.automation.pan, t.pan, from, to, when, sec);
         tail.connect(gain);
         gain.connect(pan);
-        pan.connect(buses.get(t.bus)?.input||master);
-        for(const [id,amount]of Object.entries(t.sends||{})){const bus=buses.get(id);if(!bus||!amount)continue;const send=ctx.createGain();send.gain.value=amount;pan.connect(send);send.connect(bus.input);nodes.push(send)}
+        let channelOutput=pan;
+        if(t.sidechain?.sourceId&&t.sidechain.mix>0&&p.tracks.some(k=>k.id===t.sidechain.sourceId)){
+          const duck=await sidechainProcessor(ctx,t.sidechain);pan.connect(duck,0,0);channelOutput=duck;nodes.push(duck);sidechains.push({source:t.sidechain.sourceId,duck});
+        }
+        const detectorOnly=options.detectorOnly?.includes(t.id);
+        if(!detectorOnly)channelOutput.connect(buses.get(t.bus)?.input||master);
+        for(const [id,amount]of Object.entries(detectorOnly?{}:t.sends||{})){const bus=buses.get(id);if(!bus||!amount)continue;const send=ctx.createGain();send.gain.value=amount;channelOutput.connect(send);send.connect(bus.input);nodes.push(send)}
         nodes.push(input, gain, pan);
-        tracks.set(t.id, { input, gain, pan, lp, instrument });
+        tracks.set(t.id, { input, gain, pan, lp, instrument, stereoMeter:window.DAWMixer?.stereoMeter(ctx,channelOutput,nodes) });
         for (const c of p.clips.filter((c2) => c2.trackId === t.id && c2.type === "audio")) {
           const begin = Math.max(from, c.start), end = Math.min(to, c.start + c.length), asset = assets.get(c.assetId);
           if (!asset) throw Error("An audio clip needs its embedded source.");
@@ -356,9 +388,10 @@
           nodes.push(g);
         }
       }
+      for(const {source,duck} of sidechains)tracks.get(source)?.input.connect(duck,0,1);
       let ev = C.events(p, from, to), through = from - 1e-8;
       let cursor = 0;
-      return { master, meter, tracks, plugins, pump, refresh, sources, noteOff(trackId, pitch) {
+      return { master, meter, stereoMeter, spectrum, sampleRate:ctx.sampleRate, buses, tracks, plugins, pump, refresh, sources, noteOff(trackId, pitch) {
         const t = p.tracks.find((t2) => t2.id === trackId), out = tracks.get(trackId);
         if (out?.instrument) out.instrument.audioNode.scheduleEvents({ type: "wam-midi", time: ctx.currentTime, data: { bytes: [128 | (t.type === "drums" ? 9 : 0), t.type === "drums" ? pitch : C.clamp(pitch + (t.transpose || 0), 0, 127), 0] } });
       }, note(trackId, pitch, velocity, length = 0.35) {
