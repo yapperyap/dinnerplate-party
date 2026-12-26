@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/pages.yml', 'CNAME', 'site-overlay/**']
+    paths: ['.github/workflows/pages.yml', 'CNAME', 'RELEASE_VERSION', 'site-overlay/**']
 permissions:
   actions: read
   contents: write
@@ -48,7 +48,7 @@ jobs:
                   updated = updated.replace('<head>', '<head><script defer src="local-download.js"></script>', 1)
               if 'dp-app-header' in updated and 'href="header-controls.css' not in updated:
                   updated = updated.replace('</head>', '<link rel="stylesheet" href="header-controls.css"></head>', 1)
-              updated = re.sub(r'((?:src|href)="(?:local-download\.js|settings\.js|header-controls\.css|command-catalog\.js|main-command\.js|pdf\.js|notes\.js|cad\.js|cleaner\.js|editor\.js|daw\.js|files\.js|recorder\.js|photo\.js|settings\.css|editor\.css|daw\.css|project-bridge\.js|project-library\.js|daw-core\.js|daw-engine\.js|daw-mixer\.js|daw-waveform\.js|editor-model\.js|video-grade\.js|video-scopes\.js|video-filmstrip\.js))(?:\?[^\"]*)?"', rf'\1?v={rev}"', updated)
+              updated = re.sub(r'((?:src|href)="(?:local-download\.js|settings\.js|header-controls\.css|command-catalog\.js|main-command\.js|pdf\.js|notes\.js|cad\.js|cleaner\.js|editor\.js|daw\.js|files\.js|recorder\.js|photo\.js|settings\.css|editor\.css|daw\.css|project-bridge\.js|project-library\.js|daw-core\.js|daw-engine\.js|daw-mixer\.js|daw-waveform\.js|editor-model\.js|video-grade\.js|video-scopes\.js|video-filmstrip\.js|editor-notifications\.js|editor-notifications\.css))(?:\?[^\"]*)?"', rf'\1?v={rev}"', updated)
               if updated != html:
                   page.write_text(updated)
           for script in root.glob('*.js'):
@@ -125,9 +125,13 @@ jobs:
         run: |
           archive=source/dist/offline/dinnerplate-local-html.zip
           tag="local-${GITHUB_SHA::12}"
+          version=$(tr -d '[:space:]' < RELEASE_VERSION)
+          [[ "$version" =~ ^[1-9][0-9]*$ ]]
+          title="Dinnerplate v$version"
           (cd "$(dirname "$archive")" && sha256sum "$(basename "$archive")" > SHA256SUMS.txt)
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$archive" "$(dirname "$archive")/SHA256SUMS.txt" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --title "$title" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "$archive" "$(dirname "$archive")/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Dinnerplate local build ${GITHUB_SHA::12}" --notes "Offline ZIP built from the same revision deployed to https://dinnerplate.party/. Extract the ZIP and run the included local launcher."
+            gh release create "$tag" "$archive" "$(dirname "$archive")/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "$title" --notes "Offline ZIP built from the same revision deployed to https://dinnerplate.party/. Extract the ZIP and run the included local launcher."
           fi
